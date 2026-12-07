@@ -2,7 +2,7 @@
  * ============================================================================
  * SERVICE WORKER - CONTROLE FINANCEIRO PWA
  * ============================================================================
- * Versão do Cache Ativo: finance-pwa-v23
+ * Versão do Cache Ativo: finance-pwa-v29
  * 
  * ARQUITETURA DE ARMAZENAMENTO E RESILIÊNCIA OFFLINE:
  * 1. TIER 1 - Navegação e Código Fonte (HTML, JS, CSS):
@@ -26,7 +26,7 @@
  * ============================================================================
  */
 
-const CACHE_NAME = 'finance-pwa-v23';
+const CACHE_NAME = 'finance-pwa-v29';
 const SHARED_RECEIPTS_CACHE = 'finance-shared-receipts-v1';
 
 /** Lista de ativos essenciais para o funcionamento mínimo do App Shell offline */
@@ -124,16 +124,18 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // 4. Scripts e Estilos (JS, CSS): Network-First para atualização imediata de patches de código
+    // 4. Scripts e estilos versionados: cache imediato com atualização em segundo plano.
     if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.search.includes('v=')) {
-        event.respondWith(
-            fetch(request, { cache: 'no-store' }).then(networkResponse => {
+        const networkPromise = fetch(request).then(networkResponse => {
                 if (networkResponse && networkResponse.status === 200) {
                     const clone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
+                    return caches.open(CACHE_NAME).then(cache => cache.put(request, clone)).then(() => networkResponse);
                 }
                 return networkResponse;
-            }).catch(() => caches.match(request))
+            });
+        event.waitUntil(networkPromise.then(() => undefined, () => undefined));
+        event.respondWith(
+            caches.match(request).then(cachedResponse => cachedResponse || networkPromise)
         );
         return;
     }

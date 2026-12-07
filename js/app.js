@@ -61,7 +61,7 @@
 
         let currentUser = null;
         let pendingSharedReceiptFile = null;
-        let transactions = []; let goals = []; let editingTransactionId = null; let editingGoalId = null; let lastSearchResults = []; let financeChartInstance = null; let currentChartType = 'donut';
+        let transactions = []; let goals = []; let editingTransactionId = null; let editingGoalId = null; let lastSearchResults = []; let financeChartInstance = null; let chartUpdateVersion = 0; let currentChartType = 'donut';
         let contasFixas = []; let cfBalance = 0; let cfBalanceSavedAt = null; let editingContaFixaId = null;
         let lastBackupDate = localStorage.getItem('lastBackupDate') || '';
         let currentLang = localStorage.getItem('lang') || 'pt-BR';
@@ -141,11 +141,11 @@
                 const up = document.getElementById('userProfile');
                 if (up) up.style.display = 'none';
 
-                if (splashScreen && splashScreen.classList.contains('hidden')) {
-                    if (loginOverlay) loginOverlay.style.display = 'flex';
-                }
                 updateAllViews();
             }
+
+            if (splashScreen) splashScreen.classList.add('hidden');
+            if (!user && loginOverlay) loginOverlay.style.display = 'flex';
         });
 
         function loginWithGoogle() {
@@ -500,15 +500,15 @@
             startClock();
             setTimeout(function () {
                 var s = document.getElementById('splashScreen');
-                if (s) {
+                if (s && !s.classList.contains('hidden')) {
                     s.classList.add('hidden');
-                    // After splash, if no user, show login overlay
                     if (!currentUser) {
-                        document.getElementById('loginOverlay').style.display = 'flex';
+                        var loginOverlay = document.getElementById('loginOverlay');
+                        if (loginOverlay) loginOverlay.style.display = 'flex';
                     }
                 }
                 updateClock();
-            }, 1500);
+            }, 1000);
             setCurrentDates();
             if (typeof updateDateDisplayText === 'function') updateDateDisplayText();
             try { if (typeof populateYearSelect === 'function') populateYearSelect(); } catch(e) {}
@@ -533,7 +533,7 @@
             document.body.classList.add('dark');
             localStorage.setItem('theme', 'dark');
             updateThemeButtons();
-            const chart = Chart.getChart("financeChart");
+            const chart = window.Chart?.getChart?.("financeChart");
             if (chart) updateChart();
         }
 
@@ -542,7 +542,7 @@
             document.body.classList.add('light');
             localStorage.setItem('theme', 'light');
             updateThemeButtons();
-            const chart = Chart.getChart("financeChart");
+            const chart = window.Chart?.getChart?.("financeChart");
             if (chart) updateChart();
         }
 
@@ -2181,8 +2181,8 @@
         }
 
         function preprocessReceiptCanvas(source, width, height) {
-            const maxDimension = 1400;
-            const scale = Math.min(1.6, maxDimension / Math.max(width, height));
+            const maxDimension = 1800;
+            const scale = Math.min(1, maxDimension / Math.max(width, height));
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(width * scale));
             canvas.height = Math.max(1, Math.round(height * scale));
@@ -2211,37 +2211,21 @@
             ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
 
             // Compressão direta JPEG ultra-rápida (gera ~45-75 KB instantaneamente em menos de 20ms)
-            let quality = 0.68;
-            let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-            if (blob && blob.size > 160 * 1024) {
-                quality = 0.52;
-                const smaller = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-                if (smaller) blob = smaller;
+            try {
+                let blob = await canvasToJpegBlob(canvas, 0.68);
+                if (blob.size > 160 * 1024) {
+                    blob = await canvasToJpegBlob(canvas, 0.52);
+                }
+                return { blob };
+            } finally {
+                canvas.width = 0;
+                canvas.height = 0;
             }
-
-            return { blob, canvas };
         }
 
-        function createOcrCanvas(cleanCanvas) {
-            // 1300px proporciona resolução nítida para caracteres pequenos e pontuações de datas
-            const maxOcrDim = 1300;
-            const scale = Math.min(1.5, maxOcrDim / Math.max(cleanCanvas.width, cleanCanvas.height));
-            const ocrCanvas = document.createElement('canvas');
-            ocrCanvas.width = Math.max(1, Math.round(cleanCanvas.width * scale));
-            ocrCanvas.height = Math.max(1, Math.round(cleanCanvas.height * scale));
-            const ctx = ocrCanvas.getContext('2d', { alpha: false });
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
-            ctx.drawImage(cleanCanvas, 0, 0, ocrCanvas.width, ocrCanvas.height);
-            optimizeCanvasForOcr(ctx, ocrCanvas.width, ocrCanvas.height);
-            return ocrCanvas;
-        }
-
-        function canvasToJpegBlob(canvas) {
+        function canvasToJpegBlob(canvas, quality = 0.72) {
             return new Promise((resolve, reject) => {
-                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/jpeg', 0.72);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/jpeg', quality);
             });
         }
 
@@ -2254,28 +2238,65 @@
             });
         }
 
+        function buildReceiptPdfText(textContent) {
+            return textContent.items.map(item => {
+                const text = typeof item.str === 'string' ? item.str : '';
+                return `${text}${item.hasEOL ? '\n' : ' '}`;
+            }).join('').replace(/[ \t]+\n/g, '\n').trim();
+        }
+
+        function hasUsefulReceiptPdfText(text) {
+            const compactText = normalizeReceiptText(text).replace(/[^a-z0-9]/g, '');
+            if (compactText.length < 24) return false;
+            const extracted = extractReceiptData(text);
+            return Boolean(extracted.valor || extracted.data);
+        }
+
         async function prepareReceiptForOcr(file) {
             if (file.type === 'application/pdf') {
                 await ensurePdfLib();
                 if (!window.pdfjsLib) throw new Error('O leitor de PDF não foi carregado. Recarregue a página e tente novamente.');
                 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-                if (pdf.numPages > 5) throw new Error('O PDF tem mais de 5 páginas. Envie apenas as páginas do comprovante.');
-                const canvases = [];
-                for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-                    const page = await pdf.getPage(pageNumber);
-                    const initialViewport = page.getViewport({ scale: 1 });
-                    const scale = Math.min(1.8, 1800 / Math.max(initialViewport.width, initialViewport.height));
-                    const viewport = page.getViewport({ scale });
-                    const rendered = document.createElement('canvas');
-                    rendered.width = Math.ceil(viewport.width);
-                    rendered.height = Math.ceil(viewport.height);
-                    await page.render({ canvasContext: rendered.getContext('2d'), viewport }).promise;
-                    canvases.push(preprocessReceiptCanvas(rendered, rendered.width, rendered.height));
-                    rendered.width = 0;
-                    rendered.height = 0;
+                try {
+                    if (pdf.numPages > 5) throw new Error('O PDF tem mais de 5 páginas. Envie apenas as páginas do comprovante.');
+
+                    const textPages = [];
+                    let textExtractionFailed = false;
+                    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                        const page = await pdf.getPage(pageNumber);
+                        try {
+                            textPages.push(buildReceiptPdfText(await page.getTextContent()));
+                        } catch (error) {
+                            console.warn('Não foi possível extrair texto do PDF; usando OCR nas páginas.', error);
+                            textExtractionFailed = true;
+                            break;
+                        }
+                    }
+
+                    const rawText = textPages.filter(Boolean).join('\n');
+                    if (!textExtractionFailed && hasUsefulReceiptPdfText(rawText)) {
+                        return { blob: file, canvases: [], rawText };
+                    }
+
+                    const canvases = [];
+                    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                        const page = await pdf.getPage(pageNumber);
+                        const initialViewport = page.getViewport({ scale: 1 });
+                        const scale = Math.min(1800 / Math.max(initialViewport.width, initialViewport.height), 2.5);
+                        const viewport = page.getViewport({ scale });
+                        const rendered = document.createElement('canvas');
+                        rendered.width = Math.ceil(viewport.width);
+                        rendered.height = Math.ceil(viewport.height);
+                        await page.render({ canvasContext: rendered.getContext('2d'), viewport }).promise;
+                        canvases.push(preprocessReceiptCanvas(rendered, rendered.width, rendered.height));
+                        rendered.width = 0;
+                        rendered.height = 0;
+                    }
+                    return { blob: file, canvases };
+                } finally {
+                    await pdf.destroy();
                 }
-                return { blob: file, canvases };
             }
 
             const bitmap = await createImageBitmap(file);
@@ -2283,10 +2304,13 @@
                 bitmap.close();
                 throw new Error('A imagem tem resolução muito alta. Reduza a imagem e tente novamente.');
             }
-            const { blob, canvas } = await compressImageForStorage(bitmap, bitmap.width, bitmap.height, 1200);
-            bitmap.close();
-            const ocrCanvas = createOcrCanvas(canvas);
-            return { blob, canvases: [ocrCanvas] };
+            try {
+                const { blob } = await compressImageForStorage(bitmap, bitmap.width, bitmap.height, 1200);
+                const ocrCanvas = preprocessReceiptCanvas(bitmap, bitmap.width, bitmap.height);
+                return { blob, canvases: [ocrCanvas] };
+            } finally {
+                bitmap.close();
+            }
         }
 
         let receiptOcrWorkerPromise = null;
@@ -2610,9 +2634,7 @@
             receiptExtractedTime = receipt.time || null;
             document.getElementById('receiptAmount').value = receipt.valor > 0 ? receipt.valor.toFixed(2) : '';
 
-            // Fallback inteligente para a data de hoje caso OCR não localize data no comprovante
-            const effectiveDate = receipt.data || (typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0]);
-            document.getElementById('receiptDate').value = effectiveDate;
+            document.getElementById('receiptDate').value = receipt.data || '';
 
             document.getElementById('receiptDescription').value = receipt.description || '';
             document.getElementById('receiptCategory').value = receipt.category || '';
@@ -2630,8 +2652,10 @@
             const messages = [];
             if (receipt.data && receipt.valor > 0) {
                 messages.push(`Data (${receipt.data}) e valor (R$ ${receipt.valor.toFixed(2)}) reconhecidos com sucesso!`);
+            } else if (!receipt.data && receipt.valor > 0) {
+                messages.push('Valor reconhecido, mas a data não foi identificada; preencha-a manualmente.');
             } else if (!receipt.data) {
-                messages.push('Data sugerida como hoje (confira se coincide com o comprovante).');
+                messages.push('A data não foi identificada; confira o comprovante e preencha-a manualmente.');
             } else if (!receipt.valor) {
                 messages.push('O valor não foi identificado com certeza; informe-o antes de salvar.');
             }
@@ -2719,8 +2743,18 @@
                 document.getElementById('receiptFileName').textContent = `${file.name} • ${badge}`;
                 setReceiptPreview(selectedReceiptBlob);
 
-                const ocrTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('A leitura automática demorou. Você pode preencher os campos diretamente.')), 9000));
-                const rawText = await Promise.race([recognizeReceiptCanvases(prepared.canvases), ocrTimeout]);
+                let rawText = prepared.rawText;
+                if (!rawText) {
+                    let ocrTimeoutId;
+                    const ocrTimeout = new Promise((_, reject) => {
+                        ocrTimeoutId = setTimeout(() => reject(new Error('A leitura automática demorou. Você pode preencher os campos diretamente.')), 30000);
+                    });
+                    try {
+                        rawText = await Promise.race([recognizeReceiptCanvases(prepared.canvases), ocrTimeout]);
+                    } finally {
+                        clearTimeout(ocrTimeoutId);
+                    }
+                }
 
                 if (normalizeReceiptText(rawText).replace(/[^a-z0-9]/g, '').length < 4) {
                     throw new Error('Não foi possível reconhecer texto nítido. Tente outra foto ou preencha os dados manualmente.');
@@ -4249,7 +4283,8 @@
             };
         }
 
-        function updateChart() {
+        async function updateChart() {
+            const updateVersion = ++chartUpdateVersion;
             const canvas = document.getElementById('financeChart');
             if (!canvas) return;
 
@@ -4316,15 +4351,32 @@
             // 3. Update Category Breakdown List with Progress Bars
             renderAppleCategoryBars(data.byCategory, totalTurnover);
 
-            // 4. Render Chart.js Canvas
-            if (typeof Chart === 'undefined') return;
+            // 4. Load Chart.js only when a chart with data is visible.
+            if (!hasData) {
+                if (financeChartInstance) {
+                    financeChartInstance.destroy();
+                    financeChartInstance = null;
+                }
+                return;
+            }
+
+            if (!document.getElementById('charts')?.classList.contains('active')) return;
+
+            let ChartConstructor;
+            try {
+                ChartConstructor = await ensureChartJs();
+            } catch (error) {
+                console.error('Erro ao carregar Chart.js:', error);
+                showNotification('Não foi possível carregar os gráficos. Verifique sua conexão e tente novamente.', 'error');
+                return;
+            }
+
+            if (updateVersion !== chartUpdateVersion || !document.getElementById('charts')?.classList.contains('active')) return;
 
             if (financeChartInstance) {
                 financeChartInstance.destroy();
                 financeChartInstance = null;
             }
-
-            if (!hasData) return;
 
             const isDark = document.body.classList.contains('dark');
             const textColor = isDark ? '#F1F5F9' : '#1E293B';
@@ -4606,7 +4658,7 @@
                 };
             }
 
-            financeChartInstance = new Chart(canvas, chartConfig);
+            financeChartInstance = new ChartConstructor(canvas, chartConfig);
         }
 
         function renderAppleInsightBanner(income, expense, balance, savingsRate, byCategory) {
@@ -4749,20 +4801,43 @@
             return new Promise((resolve, reject) => {
                 const existing = document.querySelector(`script[src="${src}"]`);
                 if (existing) {
-                    if (existing.dataset.loaded === 'true' || window.XLSX || window.Tesseract || window.pdfjsLib) {
+                    if (existing.dataset.loaded === 'true') {
                         return resolve();
                     }
-                    existing.addEventListener('load', () => resolve());
-                    existing.addEventListener('error', e => reject(e));
+                    existing.addEventListener('load', () => resolve(), { once: true });
+                    existing.addEventListener('error', e => {
+                        existing.remove();
+                        reject(e);
+                    }, { once: true });
                     return;
                 }
                 const s = document.createElement('script');
                 s.src = src;
                 s.async = true;
                 s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
-                s.onerror = e => reject(e);
+                s.onerror = e => {
+                    s.remove();
+                    reject(e);
+                };
                 document.head.appendChild(s);
             });
+        }
+
+        let chartJsLoadPromise = null;
+        function ensureChartJs() {
+            if (window.Chart) return Promise.resolve(window.Chart);
+            if (!chartJsLoadPromise) {
+                chartJsLoadPromise = loadScriptAsync('https://cdn.jsdelivr.net/npm/chart.js')
+                    .then(() => {
+                        if (!window.Chart) throw new Error('Chart.js não foi disponibilizado após o carregamento.');
+                        return window.Chart;
+                    })
+                    .catch(error => {
+                        chartJsLoadPromise = null;
+                        throw error;
+                    });
+            }
+            return chartJsLoadPromise;
         }
 
         async function ensureXLSX() {

@@ -111,7 +111,7 @@
             86% { opacity: 1; }
             100% { top: calc(100% + 10px); opacity: 0; transform: translateX(var(--bill-drift, 0px)) rotate(34deg) scale(1); }
         }
-        .splash-screen { position: fixed; inset: 0; background: var(--dark-bg); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.6s ease, visibility 0.6s ease; }
+        .splash-screen { position: fixed; inset: 0; background: var(--dark-bg); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.18s ease, visibility 0.18s ease; }
         .splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
         .splash-logo {
             width: 100px;

@@ -8,11 +8,10 @@
     <title>Controle Financeiro Aprimorado</title>
     <link rel="icon" type="image/png" href="./assets/icons/favicon.png">
     <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon.png">
-    <!-- Chart.js for Apple Pro Analytics -->
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Heavy libraries (xlsx, tesseract, pdf.js) are loaded on-demand via ensureXLSX, ensureTesseract, ensurePdfLib -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
         rel="stylesheet">
     <link rel="manifest" href="./manifest.json">
@@ -21,7 +20,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261101_23">
+    <link rel="stylesheet" href="./css/styles.css?v=20261117_29">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -723,14 +722,15 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
     grid-column: 1 / -1;
     grid-row: 1;
     position: absolute;
-    top: 5px;
-    bottom: 5px;
+    top: 0;
+    height: var(--droplet-h, 38px);
     left: 0;
-    width: var(--droplet-w, 20%);
-    transform: translate3d(var(--droplet-x, 0px), 0, 0);
+    width: var(--droplet-w, 38px);
+    transform: translate3d(var(--droplet-x, 0px), var(--droplet-y, 0px), 0);
     transition:
         transform 0.44s cubic-bezier(0.25, 1.25, 0.38, 1),
         width 0.36s cubic-bezier(0.25, 1, 0.38, 1),
+        height 0.36s cubic-bezier(0.25, 1, 0.38, 1),
         opacity 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
     pointer-events: none;
     z-index: 1;
@@ -739,8 +739,8 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
 
 .apple-liquid-droplet-core {
     position: absolute;
-    inset: 1px 3px;
-    border-radius: 19px;
+    inset: 1px;
+    border-radius: 50%;
     background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%),
         linear-gradient(145deg, rgba(48, 209, 88, 0.26) 0%, rgba(16, 185, 129, 0.14) 100%);
@@ -785,7 +785,7 @@ body.light .apple-liquid-droplet-core {
 
 .apple-liquid-droplet.on-center-item {
     opacity: 0 !important;
-    transform: translate3d(var(--droplet-x, 0px), 0, 0) scale(0.68) !important;
+    transform: translate3d(var(--droplet-x, 0px), var(--droplet-y, 0px), 0) scale(0.68) !important;
     transition: transform 0.36s cubic-bezier(0.25, 1, 0.38, 1), opacity 0.22s ease !important;
 }
 
@@ -835,7 +835,7 @@ body.light .apple-tab-item.active {
 }
 
 .apple-tab-item.active .apple-tab-icon {
-    transform: translateY(-2px) scale(1.09);
+    transform: none;
 }
 
 .apple-tab-item .apple-tab-label {
@@ -860,8 +860,8 @@ body.light .apple-tab-item.active {
         border-radius: 24px;
     }
     .apple-liquid-droplet {
-        top: 4px;
-        bottom: 4px;
+        top: 0;
+        bottom: auto;
     }
     .apple-liquid-glass-bar .apple-tab-label {
         font-size: 0.62rem;
@@ -2315,7 +2315,7 @@ body.light .apple-tab-item.active {
                     <a class="btn btn-primary" href="https://api.whatsapp.com/send?phone=5567996376978" target="_blank" rel="noopener noreferrer">Falar pelo WhatsApp</a>
                 </div>
                 <figure style="margin:0;text-align:center;">
-                    <img class="developer-pix-qr" src="./assets/images/pix-qr.png" alt="QR Code PIX para apoiar o desenvolvedor">
+                    <img class="developer-pix-qr" src="./assets/images/pix-qr.png" alt="QR Code PIX para apoiar o desenvolvedor" loading="lazy">
                     <figcaption style="margin-top:0.6rem;color:var(--dark-text-3);font-size:0.8rem;">Escaneie com o app do seu banco</figcaption>
                 </figure>
             </section>
@@ -3257,7 +3257,7 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261101_23"></script>
+    <script defer src="./js/app.js?v=20261117_29"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';
@@ -3265,15 +3265,6 @@ body.light .apple-tab-item.active {
         window.dashMonthPopoverOpen = Boolean(window.dashMonthPopoverOpen);
 
         try {
-            if ('caches' in window) {
-                caches.keys().then(function(keys) {
-                    keys.forEach(function(k) {
-                        if (k.indexOf('finance-pwa-v') === 0 && k !== 'finance-pwa-v23') {
-                            caches.delete(k).catch(function(){});
-                        }
-                    });
-                }).catch(function(){});
-            }
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistrations().then(function(regs) {
                     regs.forEach(function(r) { try { r.update(); } catch (_) {} });
@@ -3316,13 +3307,20 @@ body.light .apple-tab-item.active {
 
             var isCenter = targetBtn.classList.contains('apple-tab-item-center');
             var barRect = bar.getBoundingClientRect();
-            var btnRect = targetBtn.getBoundingClientRect();
-
-            var x = btnRect.width > 0 ? (btnRect.left - barRect.left) : targetBtn.offsetLeft;
-            var w = btnRect.width || targetBtn.offsetWidth;
+            var barStyle = window.getComputedStyle(bar);
+            var paddingLeft = parseFloat(barStyle.paddingLeft) || 0;
+            var paddingTop = parseFloat(barStyle.paddingTop) || 0;
+            var icon = targetBtn.querySelector('.apple-tab-icon');
+            var iconRect = icon ? icon.getBoundingClientRect() : targetBtn.getBoundingClientRect();
+            var w = Math.max(36, iconRect.width + 12);
+            var h = Math.max(36, iconRect.height + 12);
+            var x = iconRect.left - barRect.left - bar.clientLeft - paddingLeft + (iconRect.width - w) / 2;
+            var y = iconRect.top - barRect.top - bar.clientTop - paddingTop + (iconRect.height - h) / 2;
 
             droplet.style.setProperty('--droplet-x', x + 'px');
+            droplet.style.setProperty('--droplet-y', y + 'px');
             droplet.style.setProperty('--droplet-w', w + 'px');
+            droplet.style.setProperty('--droplet-h', h + 'px');
 
             if (isCenter) {
                 droplet.classList.add('on-center-item');
