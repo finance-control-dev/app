@@ -3405,6 +3405,11 @@
                 isInstallment: false,
                 createdAt: new Date().toISOString()
             };
+            const autoLaunch = typeof vaGetAutoLaunch === 'function' ? vaGetAutoLaunch() : '';
+            const prevCf = editingContaFixaId ? contasFixas.find(c => c.id === editingContaFixaId) : null;
+            data.autoLaunch = autoLaunch || null;
+            // Só lança vencimentos a partir de quando a opção foi ligada
+            data.autoSince = autoLaunch ? ((prevCf && prevCf.autoLaunch && prevCf.autoSince) || getTodayInBrasiliaISO()) : null;
             
             if(monthVal) {
                 const [y, m] = monthVal.split('-');
@@ -3416,7 +3421,7 @@
             }
 
             if (editingContaFixaId) {
-                db.collection('contasFixas').doc(editingContaFixaId).update({ name: escapeHtml(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth })
+                db.collection('contasFixas').doc(editingContaFixaId).update({ name: escapeHtml(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince })
                     .then(() => { showNotification('Conta atualizada!', 'success'); closeModal('addContaFixaModal'); })
                     .catch(e => console.error(e));
             } else {

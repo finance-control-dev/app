@@ -42,5 +42,40 @@
         }
     ],
     "id": "./",
-    "description": "Controle financeiro pessoal"
+    "description": "Controle financeiro pessoal",
+    "shortcuts": [
+        {
+            "name": "Nova despesa",
+            "short_name": "Despesa",
+            "url": "./?acao=despesa",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Ler comprovante",
+            "short_name": "Comprovante",
+            "url": "./?acao=recibo",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Lançar por voz",
+            "short_name": "Voz",
+            "url": "./?acao=voz",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
+    ]
 }
