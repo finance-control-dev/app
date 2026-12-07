@@ -36,6 +36,7 @@ const STATIC_PRECACHE = [
     './css/styles.css',
     './js/app.js',
     './manifest.json',
+    './assets/fonts/inter-latin.woff2',
     './favicon.png',
     './icon-192.png',
     './icon-512.png',

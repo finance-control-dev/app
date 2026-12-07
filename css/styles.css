@@ -157,7 +157,7 @@
 
         /* HEADER */
         .header {
-            background: rgba(11, 14, 20, 0.82);
+            background: rgba(11, 14, 20, 0.95);
             border-bottom: 1px solid rgba(255, 255, 255, 0.07);
             padding: 0.75rem 1.25rem;
             padding-top: max(0.75rem, env(safe-area-inset-top));
@@ -180,7 +180,7 @@
         }
 
         .light .header {
-            background: rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.96);
             border-bottom-color: rgba(0, 0, 0, 0.06);
             box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
         }
@@ -7220,3 +7220,17 @@
 
 
 
+
+/* Botões flutuantes só onde não cobrem listas e valores */
+body[data-tab="transactions"] .floating-calc-btn,
+body[data-tab="transactions"] .fab-speed-dial-container,
+body[data-tab="search"] .floating-calc-btn,
+body[data-tab="search"] .fab-speed-dial-container,
+body[data-tab="summaries"] .floating-calc-btn,
+body[data-tab="summaries"] .fab-speed-dial-container,
+body[data-tab="trash"] .floating-calc-btn,
+body[data-tab="trash"] .fab-speed-dial-container {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: scale(0.8) !important;
+}

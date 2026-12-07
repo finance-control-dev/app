@@ -1,7 +1,25 @@
 #!/usr/bin/env bash
-# Monta dist/ só com os arquivos públicos do app (sem docs, README, configs).
+# Monta dist/ só com os arquivos públicos do app (sem docs, README, configs), minificados.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-rm -rf dist && mkdir -p dist
-cp -r index.html manifest.json sw.js favicon.png icon.png icon-192.png icon-512.png pix-qr.png assets css js dist/
+BIN=node_modules/.bin
+[ -x "$BIN/terser" ] || npm install --no-audit --no-fund >/dev/null
+
+rm -rf dist && mkdir -p dist/js dist/css
+cp -r favicon.png icon.png icon-192.png icon-512.png pix-qr.png manifest.json assets dist/
+
+# JS: sem renomear nomes globais (o HTML chama funções por onclick).
+"$BIN/terser" js/app.js --compress passes=2 --mangle --ecma 2020 -o dist/js/app.js
+"$BIN/terser" sw.js --compress --mangle --ecma 2020 -o dist/sw.js
+"$BIN/lightningcss" --minify css/styles.css -o dist/css/styles.css
+"$BIN/html-minifier-terser" --collapse-whitespace --conservative-collapse --remove-comments \
+    --minify-css true --minify-js '{"mangle":false,"compress":false}' -o dist/index.html index.html
+
+node -e '
+const fs=require("fs"),zlib=require("zlib");
+for (const f of ["index.html","js/app.js","css/styles.css","sw.js"]) {
+  const a=fs.readFileSync(f), b=fs.readFileSync("dist/"+f);
+  const gz=x=>zlib.gzipSync(x,{level:9}).length;
+  console.log(f.padEnd(15), (a.length/1024).toFixed(0).padStart(5)+"KB ->", (b.length/1024).toFixed(0).padStart(4)+"KB", "| gzip", (gz(a)/1024).toFixed(0)+"KB ->", (gz(b)/1024).toFixed(0)+"KB");
+}'
 echo "dist/ pronto: $(find dist -type f | wc -l) arquivos"

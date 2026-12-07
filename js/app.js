@@ -239,7 +239,7 @@
                         ...doc.data()
                     }));
                     updateAllViews();
-                    performSearch(); // Atualiza busca se estiver ativa
+                    if (document.getElementById('search')?.classList.contains('active')) performSearch();
                 }, error => {
                     console.error("Erro no listener de transações:", error);
                     showNotification("Erro de conexão com o banco de dados", "error");
@@ -620,6 +620,7 @@
             const target = document.getElementById(tabName);
             if (target) target.classList.add('active');
             if (el) el.classList.add('active');
+            document.body.dataset.tab = tabName;
             updateAppleTabBarActive(tabName);
             closeMenu();
             if (tabName === 'new-transaction') {
@@ -1439,7 +1440,7 @@
         function updateWeeklySummary() { const el = document.getElementById('weeklySummaryDate'); if (!el || !el.value) return; const wi = el.value; const [yr, wn] = wi.split('-W'); if (!yr || !wn || isNaN(parseInt(wn, 10))) return; const fy = new Date(Date.UTC(parseInt(yr, 10), 0, 1)); const ds = (wn - 1) * 7; const sd = new Date(fy.getTime() + ds * 86400000); const dow = sd.getUTCDay(); const diff = sd.getUTCDate() - dow + (dow === 0 ? -6 : 1); const mon = new Date(sd.setUTCDate(diff)); const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6); const ss = mon.toISOString().split('T')[0]; const es = sun.toISOString().split('T')[0]; const weekly = getActiveTransactions().filter(t => t.date >= ss && t.date <= es); updateSummaryView('weeklySummary', weekly); }
         function updateMonthlySummary() { const el = document.getElementById('monthlySummaryDate'); if (!el || !el.value) return; const monthly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('monthlySummary', monthly); }
         function updateYearlySummary() { const el = document.getElementById('yearlySummaryDate'); if (!el || !el.value) return; const yearly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('yearlySummary', yearly); }
-        function updateSummaryView(pfx, list) { updateSummaryStats(pfx, list); const l = document.getElementById(pfx + 'Transactions'); if (!l) return; if (list.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsPeriod') + '</div>'; return; } const s = [...list].sort((a, b) => new Date(b.date) - new Date(a.date)); l.innerHTML = s.map(tx => renderTransactionItem(tx)).join(''); }
+        function updateSummaryView(pfx, list) { updateSummaryStats(pfx, list); const l = document.getElementById(pfx + 'Transactions'); if (!l) return; if (list.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsPeriod') + '</div>'; return; } const s = [...list].sort((a, b) => b.date.localeCompare(a.date)); renderProgressive(l, s, tx => renderTransactionItem(tx)); }
         function updateSummaryStats(pfx, list) { const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + (t.value || 0), 0); const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + (t.value || 0), 0); const bal = inc - exp; const incEl = document.getElementById(pfx + 'Income'); if (incEl) incEl.textContent = formatCurrency(inc); const expEl = document.getElementById(pfx + 'Expense'); if (expEl) expEl.textContent = formatCurrency(exp); const balEl = document.getElementById(pfx + 'Balance'); if (balEl) balEl.textContent = formatCurrency(bal); const incomeBreakdownEl = document.getElementById(pfx + 'IncomeBreakdown'); if (incomeBreakdownEl) { const incomeTxs = list.filter(t => t.type === 'income'); const breakdown = {}; incomeTxs.forEach(tx => { if (!breakdown[tx.category]) breakdown[tx.category] = 0; breakdown[tx.category] += (tx.value || 0); }); const sortedBreakdown = Object.entries(breakdown).filter(([cat, val]) => val > 0).sort((a, b) => b[1] - a[1]); const breakdownText = sortedBreakdown.map(([cat, val]) => `${(getCategoryLabel(cat) || '').split(' ')[1] || getCategoryLabel(cat)}: ${formatCurrency(val)}`).join(', '); incomeBreakdownEl.textContent = breakdownText; } }
 
         function showExportExcelModal() { document.getElementById('exportExcelForm').reset(); document.getElementById('exportDateGroup').style.display = 'none'; showModal('exportExcelModal'); }
@@ -1586,7 +1587,8 @@
             }
         }
 
-        function formatCurrency(v) { const f = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); return f.replace(/\u00A0/g, ''); }
+        const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        function formatCurrency(v) { return BRL_FORMATTER.format(v || 0).replace(/\u00A0/g, ''); }
         function escapeHtml(text) { if (text == null || typeof text !== 'string') return ''; const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
         function formatDateForDisplay(ds) {
             if (!ds || typeof ds !== 'string') return '';
@@ -4042,6 +4044,17 @@
             return String(value || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
         }
 
+        // Texto de busca de cada lançamento, calculado uma vez por versão do objeto.
+        const txSearchTextCache = new WeakMap();
+        function getTxSearchText(tx) {
+            let text = txSearchTextCache.get(tx);
+            if (text === undefined) {
+                text = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                txSearchTextCache.set(tx, text);
+            }
+            return text;
+        }
+
         function performSearch() {
             const query = normalizeFilterText(document.getElementById('searchDescription').value);
             const terms = query.split(/\s+/).filter(Boolean);
@@ -4050,7 +4063,7 @@
             const type = document.getElementById('searchType').value;
             const favoritesOnly = document.getElementById('searchFavorites').checked;
             const matches = getActiveTransactions().filter(tx => {
-                const searchable = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                const searchable = getTxSearchText(tx);
                 return terms.every(term => searchable.includes(term)) &&
                     (!selectedSearchCategories.size || selectedSearchCategories.has(tx.category)) &&
                     (!type || tx.type === type) &&
@@ -4077,13 +4090,55 @@
             performSearch();
         }
 
+        // Desenha listas longas aos poucos: os primeiros itens na hora e o resto conforme a rolagem.
+        // Evita montar milhares de elementos de uma vez (e em telas escondidas).
+        function renderProgressive(container, items, render, options) {
+            const opts = options || {};
+            const first = opts.first || 40;
+            const step = opts.step || 80;
+            if (container._progressiveObserver) container._progressiveObserver.disconnect();
+            container._progressiveObserver = null;
+            const wrapOpen = opts.wrapOpen || '';
+            const wrapClose = opts.wrapClose || '';
+            const html = (from, to) => items.slice(from, to).map(render).join('');
+            container.innerHTML = wrapOpen + html(0, first) + wrapClose;
+            const target = opts.wrapOpen ? container.firstElementChild : container;
+            if (items.length <= first || !('IntersectionObserver' in window)) {
+                if (items.length > first) target.insertAdjacentHTML('beforeend', html(first, items.length));
+                return;
+            }
+            let shown = first;
+            const sentinel = document.createElement('div');
+            sentinel.className = 'list-sentinel';
+            sentinel.setAttribute('aria-hidden', 'true');
+            sentinel.style.height = '1px';
+            container.appendChild(sentinel);
+            const observer = new IntersectionObserver(entries => {
+                if (!entries.some(e => e.isIntersecting)) return;
+                if (target === container) sentinel.insertAdjacentHTML('beforebegin', html(shown, shown + step));
+                else target.insertAdjacentHTML('beforeend', html(shown, shown + step));
+                shown += step;
+                if (shown >= items.length) {
+                    observer.disconnect();
+                    sentinel.remove();
+                    container._progressiveObserver = null;
+                    return;
+                }
+                // Reavalia: se o fim da lista ainda estiver à vista, carrega o próximo bloco.
+                observer.unobserve(sentinel);
+                requestAnimationFrame(() => { if (container._progressiveObserver === observer) observer.observe(sentinel); });
+            }, { rootMargin: '800px 0px' });
+            observer.observe(sentinel);
+            container._progressiveObserver = observer;
+        }
+
         function updateTransactionsList() {
             const list = document.getElementById('transactionsList');
             const query = normalizeFilterText(document.getElementById('transactionsQuery')?.value);
             const type = document.getElementById('transactionsType')?.value || '';
             const month = document.getElementById('transactionsMonth')?.value || '';
             const filtered = getActiveTransactions().filter(tx => {
-                const searchable = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                const searchable = getTxSearchText(tx);
                 return (!query || searchable.includes(query)) && (!type || tx.type === type) && (!month || tx.date.startsWith(month));
             }).sort((a, b) => b.date.localeCompare(a.date) || String(b.time || '').localeCompare(String(a.time || '')));
             const count = document.getElementById('transactionsFilterCount');
@@ -4092,7 +4147,7 @@
                 list.innerHTML = `<div class="empty-state">${getActiveTransactions().length ? 'Nenhum lançamento corresponde aos filtros.' : t('noTransactionsFoundShort')}</div>`;
                 return;
             }
-            list.innerHTML = filtered.map(tx => renderTransactionItem(tx)).join('');
+            renderProgressive(list, filtered, tx => renderTransactionItem(tx));
         }
 
         function clearTransactionFilters() {
@@ -4790,9 +4845,9 @@
             const byDate = {};
             filtered.forEach(tx => (byDate[tx.date] ||= []).push(tx));
             const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
-            list.innerHTML = '<div class="search-results-grouped">' + dates.map(date =>
+            renderProgressive(list, dates, date =>
                 `<section class="search-results-date-group"><h4 class="search-results-date-header">${formatDateForDisplay(date)}</h4><div class="search-results-date-list">${byDate[date].map(renderSearchResultCard).join('')}</div></section>`
-            ).join('') + '</div>';
+            , { first: 15, step: 25, wrapOpen: '<div class="search-results-grouped">', wrapClose: '</div>' });
         }
 
         /* ==========================================================================

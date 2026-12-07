@@ -21,5 +21,10 @@
     "firebase"
   ],
   "author": "Patrick",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "html-minifier-terser": "^7.2.0",
+    "lightningcss-cli": "^1.33.0",
+    "terser": "^5.51.4"
+  }
 }
