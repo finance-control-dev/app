@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Controle Financeiro Aprimorado</title>
+    <title>Vou anotar</title>
     <link rel="icon" type="image/png" href="./assets/icons/favicon.png">
     <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon.png">
     <!-- Heavy libraries (xlsx, tesseract, pdf.js) are loaded on-demand via ensureXLSX, ensureTesseract, ensurePdfLib -->
@@ -16,11 +16,11 @@
         rel="stylesheet">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#000000">
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261117_29">
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20261207_30">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -1389,7 +1389,7 @@ body.light .apple-tab-item.active {
                                 <button type="button" class="home-date-arrow" onclick="event.stopPropagation();nextDay();" title="Próximo dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                             </div>
                         </div>
-                        <div class="value-input-wrapper"><input type="number" id="transactionValue" class="value-display-amount" step="0.01" min="0" placeholder="0,00" required></div>
+                        <div class="value-input-wrapper"><input type="number" inputmode="decimal" id="transactionValue" class="value-display-amount" step="0.01" min="0" placeholder="0,00" required></div>
                     </div>
                     <input type="date" id="transactionDate" required style="display:none;">
                     <div class="new-tx-fields-row">
@@ -1617,7 +1617,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="chart-period-input apple-period-inputs" id="chartYearGroup" style="display:none;">
                         <label class="apple-mini-label">Ano Selecionado</label>
-                        <input type="number" id="chartYear" class="form-input" min="2020" max="2035" onchange="updateChart()">
+                        <input type="number" inputmode="numeric" id="chartYear" class="form-input" min="2020" max="2035" onchange="updateChart()">
                     </div>
                     <div class="chart-period-input" id="chartWeekGroup" style="display:none;">
                         <input type="week" id="chartWeek" class="form-input" onchange="updateChart()">
@@ -1866,7 +1866,7 @@ body.light .apple-tab-item.active {
                 <div class="summary-content" id="yearlySummaryContent">
                     <div class="summary-body">
                         <div class="form-group"><label class="form-label" data-i18n="selectYear">Selecionar
-                                Ano</label><input type="number" id="yearlySummaryDate" class="form-input" min="2020"
+                                Ano</label><input type="number" inputmode="numeric" id="yearlySummaryDate" class="form-input" min="2020"
                                 max="2030" onchange="updateYearlySummary()"></div>
                         <div class="stats-grid mb-2">
                             <div class="stat-card income">
@@ -1948,7 +1948,7 @@ body.light .apple-tab-item.active {
 
                 <!-- Balance input row (hidden by default, toggled by edit button) -->
                 <div class="cf-set-balance-row" id="cfBalanceEditRow" style="display:none;margin-bottom:0.75rem;">
-                    <input type="number" id="cfBalanceInput" class="form-input" step="0.01" min="0"
+                    <input type="number" inputmode="decimal" id="cfBalanceInput" class="form-input" step="0.01" min="0"
                         placeholder="Novo saldo base (R$)" oninput="cfUpdateViews()">
                     <button class="btn btn-primary" onclick="cfSaveBalance()"
                         style="flex-shrink:0;padding:0.75rem 1.1rem;border-radius:12px;">
@@ -2337,7 +2337,7 @@ body.light .apple-tab-item.active {
                 </div>
                 <div class="form-group">
                     <label class="form-label">VALOR (R$)</label>
-                    <input type="number" id="cfBillValue" class="form-input" step="0.01" min="0.01" placeholder="0,00"
+                    <input type="number" inputmode="decimal" id="cfBillValue" class="form-input" step="0.01" min="0.01" placeholder="0,00"
                         required>
                 </div>
                 <div class="form-group">
@@ -2365,7 +2365,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="form-group" style="width:110px;">
                         <label class="form-label">VENCIMENTO</label>
-                        <input type="number" id="cfBillDueDay" class="form-input" min="1" max="31" placeholder="Ex: 10" value="10">
+                        <input type="number" inputmode="numeric" id="cfBillDueDay" class="form-input" min="1" max="31" placeholder="Ex: 10" value="10">
                     </div>
                 </div>
                 <div class="btn-group">
@@ -2401,11 +2401,11 @@ body.light .apple-tab-item.active {
                     <div style="display:flex; gap:10px;">
                         <div class="form-group" style="flex:1;">
                             <label class="form-label">VALOR TOTAL (R$)</label>
-                            <input type="number" id="cpBillTotal" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
+                            <input type="number" inputmode="decimal" id="cpBillTotal" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
                         </div>
                         <div class="form-group" style="flex:1;">
                             <label class="form-label">Nº DE PARCELAS</label>
-                            <input type="number" id="cpBillInstallments" class="form-input" min="2" max="120" placeholder="Ex: 5" value="2" required>
+                            <input type="number" inputmode="numeric" id="cpBillInstallments" class="form-input" min="2" max="120" placeholder="Ex: 5" value="2" required>
                         </div>
                     </div>
                     <div style="display:flex; gap:10px;">
@@ -2509,7 +2509,7 @@ body.light .apple-tab-item.active {
                     </select>
                 </div>
                 <div class="form-group"><label class="form-label" data-i18n="value">Valor (R$)</label><input
-                        type="number" id="editTransactionValue" class="form-input" step="0.01" min="0" max="999999.99"
+                        type="number" inputmode="decimal" id="editTransactionValue" class="form-input" step="0.01" min="0" max="999999.99"
                         required></div>
                 <div class="form-group"><label class="form-label" data-i18n="category">Categoria</label>
                     <select id="editTransactionCategory" class="form-select" required>
@@ -2611,10 +2611,10 @@ body.light .apple-tab-item.active {
                         Meta</label><input type="text" id="goalDescription" class="form-input"
                         data-i18n-placeholder="goalPlaceholder" placeholder="Ex: Comprar um carro" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalTarget">Valor da Meta
-                        (R$)</label><input type="number" id="goalTarget" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="goalTarget" class="form-input" step="0.01" min="0"
                         placeholder="0,00" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalCurrent">Valor Atual
-                        (R$)</label><input type="number" id="goalCurrent" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="goalCurrent" class="form-input" step="0.01" min="0"
                         placeholder="0,00" value="0"></div>
                 <div class="btn-group"><button type="button" class="btn btn-primary" onclick="addGoal()"><svg width="16"
                             height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2639,10 +2639,10 @@ body.light .apple-tab-item.active {
                 <div class="form-group"><label class="form-label" data-i18n="goalDescription">Descricao da
                         Meta</label><input type="text" id="editGoalDescription" class="form-input" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalTarget">Valor da Meta
-                        (R$)</label><input type="number" id="editGoalTarget" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="editGoalTarget" class="form-input" step="0.01" min="0"
                         required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalCurrent">Valor Atual
-                        (R$)</label><input type="number" id="editGoalCurrent" class="form-input" step="0.01" min="0">
+                        (R$)</label><input type="number" inputmode="decimal" id="editGoalCurrent" class="form-input" step="0.01" min="0">
                 </div>
                 <div class="btn-group"><button type="button" class="btn btn-primary" onclick="saveGoalEdit()"><svg
                             width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -3032,7 +3032,7 @@ body.light .apple-tab-item.active {
 
                     <div class="form-group mb-2">
                         <label class="form-label" for="voiceAmount" style="font-size:0.8rem;">VALOR (R$)</label>
-                        <input type="number" id="voiceAmount" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
+                        <input type="number" inputmode="decimal" id="voiceAmount" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
                     </div>
 
                     <div class="form-group mb-2">
@@ -3257,7 +3257,7 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261117_29"></script>
+    <script defer src="./js/app.js?v=20261207_30"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';
