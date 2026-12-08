@@ -2,7 +2,7 @@
  * ============================================================================
  * SERVICE WORKER - CONTROLE FINANCEIRO PWA
  * ============================================================================
- * Versão do Cache Ativo: finance-pwa-v31
+ * Versão do Cache Ativo: finance-pwa-v32
  * 
  * ARQUITETURA DE ARMAZENAMENTO E RESILIÊNCIA OFFLINE:
  * 1. TIER 1 - Navegação e Código Fonte (HTML, JS, CSS):
@@ -26,7 +26,7 @@
  * ============================================================================
  */
 
-const CACHE_NAME = 'finance-pwa-v31';
+const CACHE_NAME = 'finance-pwa-v32';
 const SHARED_RECEIPTS_CACHE = 'finance-shared-receipts-v1';
 
 /** Lista de ativos essenciais para o funcionamento mínimo do App Shell offline */
@@ -36,6 +36,7 @@ const STATIC_PRECACHE = [
     './css/styles.css',
     './js/app.js',
     './js/features.js',
+    './js/extras.js',
     './css/features.css',
     './manifest.json',
     './assets/fonts/inter-latin.woff2',

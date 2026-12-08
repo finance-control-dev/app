@@ -11,6 +11,7 @@ cp -r favicon.png icon.png icon-192.png icon-512.png pix-qr.png manifest.json as
 # JS: sem renomear nomes globais (o HTML chama funções por onclick).
 "$BIN/terser" js/app.js --compress passes=2 --mangle --ecma 2020 -o dist/js/app.js
 "$BIN/terser" js/features.js --compress passes=2 --mangle --ecma 2020 -o dist/js/features.js
+"$BIN/terser" js/extras.js --compress passes=2 --mangle --ecma 2020 -o dist/js/extras.js
 "$BIN/terser" sw.js --compress --mangle --ecma 2020 -o dist/sw.js
 "$BIN/lightningcss" --minify css/styles.css -o dist/css/styles.css
 "$BIN/lightningcss" --minify css/features.css -o dist/css/features.css

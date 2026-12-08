@@ -725,9 +725,7 @@
         function getSearchRangeLabel() { const sSD = document.getElementById('searchStartDate') ? document.getElementById('searchStartDate').value : ''; const sED = document.getElementById('searchEndDate') ? document.getElementById('searchEndDate').value : ''; if (!sSD && !sED) return 'Sem limite'; if (sSD && sED) return `${formatDateForDisplay(sSD)} até ${formatDateForDisplay(sED)}`; if (sSD) return `A partir de ${formatDateForDisplay(sSD)}`; return `Até ${formatDateForDisplay(sED)}`; }
         function updateSearchFilterSummary() { const categoriesSummary = document.getElementById('searchSummaryCategories'); const typeSummary = document.getElementById('searchSummaryType'); const periodSummary = document.getElementById('searchSummaryPeriod'); const rangeSummary = document.getElementById('searchSummaryRange'); const favoriteSummary = document.getElementById('searchSummaryFavorite'); if (categoriesSummary) categoriesSummary.textContent = document.getElementById('searchCategorySummary') ? document.getElementById('searchCategorySummary').textContent : 'Nenhuma selecionada'; if (typeSummary) typeSummary.textContent = getSearchTypeLabel(); if (periodSummary) periodSummary.textContent = getSearchPeriodLabel(); if (rangeSummary) rangeSummary.textContent = getSearchRangeLabel(); if (favoriteSummary) favoriteSummary.textContent = document.getElementById('searchFavorites').checked ? 'Apenas favoritas' : 'Todas'; }
         function updateSearchCategoryUI() { const countEl = document.getElementById('searchCategoryCount'); const clearBtn = document.getElementById('searchCategoryClearBtn'); const summaryEl = document.getElementById('searchCategorySummary'); const n = selectedSearchCategories.size; if (countEl) { countEl.textContent = n; if (n > 0) { countEl.classList.remove('hidden'); } else { countEl.classList.add('hidden'); } } if (clearBtn) { clearBtn.style.display = n > 0 ? 'inline-block' : 'none'; } if (summaryEl) { if (n === 0) { summaryEl.textContent = 'Nenhuma selecionada'; } else if (n === 1) { const cat = Array.from(selectedSearchCategories)[0]; summaryEl.textContent = getCategoryLabel(cat); } else { summaryEl.textContent = `${n} categorias selecionadas`; } } updateCategorySummaryLabels(); updateSearchFilterSummary(); }
-        function performSearch() { const sD = document.getElementById('searchDescription').value.toLowerCase(); const sCats = selectedSearchCategories; const sT = document.getElementById('searchType').value; const sY = document.getElementById('searchYear') ? document.getElementById('searchYear').value : ''; const sF = document.getElementById('searchFavorites').checked; const sMA = Array.from(selectedMonths).map(k => k.split('-')[1]); const sSD = document.getElementById('searchStartDate') ? document.getElementById('searchStartDate').value : ''; const sED = document.getElementById('searchEndDate') ? document.getElementById('searchEndDate').value : ''; let f = getActiveTransactions().filter(tx => { if (sD && !tx.description.toLowerCase().includes(sD)) return false; if (sCats.size > 0 && !sCats.has(tx.category)) return false; if (sT && tx.type !== sT) return false; if (sSD && tx.date < sSD) return false; if (sED && tx.date > sED) return false; if (sMA.length > 0 || sY) { const tY = tx.date.substring(0, 4); const tM = tx.date.substring(5, 7); if (sY && tY !== sY) return false; if (sMA.length > 0 && !sMA.includes(tM)) return false; } if (sF && !tx.favorite) return false; return true; }); f.sort((a, b) => new Date(b.date) - new Date(a.date)); lastSearchResults = f; updateSearchResults(f); updateSearchFilterSummary(); }
 
-        function updateSearchResults(f) { const l = document.getElementById('searchResultsList'); const c = document.getElementById('searchResultCount'); const tc = document.getElementById('searchTotalsCard'); c.textContent = `${f.length} ${t('transactionsFound')}`; if (f.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsFound') + '</div>'; tc.style.display = 'none'; return; } const inc = f.filter(x => x.type === 'income').reduce((s, x) => s + x.value, 0); const exp = f.filter(x => x.type === 'expense').reduce((s, x) => s + x.value, 0); const bal = inc - exp; document.getElementById('searchTotalIncome').textContent = formatCurrency(inc); document.getElementById('searchTotalExpense').textContent = formatCurrency(exp); document.getElementById('searchTotalBalance').textContent = formatCurrency(bal); tc.style.display = 'block'; const bd = {}; f.forEach(x => { if (!bd[x.date]) bd[x.date] = []; bd[x.date].push(x); }); const ds = Object.keys(bd).sort((a, b) => b.localeCompare(a)); l.innerHTML = '<div class="search-results-grouped">' + ds.map(d => `<div class="search-results-date-group"><div class="search-results-date-header">${formatDateForDisplay(d)}</div><div class="search-results-date-list">${bd[d].map(x => renderSearchResultCard(x)).join('')}</div></div>`).join('') + '</div>'; }
 
         function renderSearchResultCard(tx) {
             const fc = tx.favorite ? ' favorite-star favorited' : ' favorite-star';
@@ -754,7 +752,6 @@
                 }).catch(err => console.error("Erro ao favoritar:", err));
             }
         }
-        function clearSearch() { document.getElementById('searchDescription').value = ''; clearSearchCategories(); document.getElementById('searchType').value = ''; clearMonthSelection(); document.getElementById('searchYear').value = ''; document.getElementById('searchFavorites').checked = false; if (document.getElementById('searchStartDate')) document.getElementById('searchStartDate').value = ''; if (document.getElementById('searchEndDate')) document.getElementById('searchEndDate').value = ''; clearQuickDateBtns(); performSearch(); }
         function setQuickDateRange(range) { const today = getTodayInBrasiliaISO(); const startEl = document.getElementById('searchStartDate'); const endEl = document.getElementById('searchEndDate'); if (!startEl || !endEl) return; clearQuickDateBtns(); if (range === 'clear') { startEl.value = ''; endEl.value = ''; performSearch(); return; } const todayDate = new Date(today + 'T12:00:00'); let startDate, endDate; switch(range) { case 'today': startDate = today; endDate = today; break; case 'yesterday': { const yd = new Date(todayDate); yd.setDate(yd.getDate() - 1); startDate = yd.toISOString().split('T')[0]; endDate = startDate; break; } case '7days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 6); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case '15days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 14); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case '30days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 29); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case 'thisMonth': { startDate = today.substring(0, 7) + '-01'; endDate = today; break; } case 'lastMonth': { const lm = new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1); const lmEnd = new Date(todayDate.getFullYear(), todayDate.getMonth(), 0); startDate = lm.toISOString().split('T')[0]; endDate = lmEnd.toISOString().split('T')[0]; break; } } startEl.value = startDate; endEl.value = endDate; const btnId = { 'today': 'qdrToday', 'yesterday': 'qdrYesterday', '7days': 'qdr7', '15days': 'qdr15', '30days': 'qdr30', 'thisMonth': 'qdrThisMonth', 'lastMonth': 'qdrLastMonth' }; const activeBtn = document.getElementById(btnId[range]); if (activeBtn) activeBtn.classList.add('active'); performSearch(); }
         function clearQuickDateBtns() { document.querySelectorAll('.date-range-quick-btn').forEach(b => b.classList.remove('active')); }
         function exportSearchResultsToExcel() { if (lastSearchResults.length === 0) { showNotification(t('noExport'), 'warning'); return; } exportToExcel(lastSearchResults, `busca-financeira-${getTodayInBrasiliaISO()}`); }
@@ -794,17 +791,6 @@
             wi.value = `${y}-W${String(wn).padStart(2, '0')}`;
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            const map = {
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#039;'
-            };
-            return String(text).replace(/[&<>"']/g, m => map[m]);
-        }
 
         function addTransaction(type) {
             if (!currentUser) {
@@ -1383,7 +1369,6 @@
             batch.commit().catch(e => console.error("Erro ao mover:", e));
         }
 
-        function updateTransactionsList() { const l = document.getElementById('transactionsList'); const a = getActiveTransactions(); if (a.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsFoundShort') + '</div>'; return; } const s = [...a].sort((a, b) => new Date(b.date) - new Date(a.date)); l.innerHTML = s.map(tx => renderTransactionItem(tx)).join(''); }
         function updateGoalsList() {
             const l = document.getElementById('goalsList');
             if (!l) return;
@@ -1589,7 +1574,6 @@
 
         const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
         function formatCurrency(v) { return BRL_FORMATTER.format(v || 0).replace(/\u00A0/g, ''); }
-        function escapeHtml(text) { if (text == null || typeof text !== 'string') return ''; const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
         function formatDateForDisplay(ds) {
             if (!ds || typeof ds !== 'string') return '';
             const p = ds.split('-');
@@ -2749,6 +2733,21 @@
                 document.getElementById('receiptFileName').textContent = `${file.name} • ${badge}`;
                 setReceiptPreview(selectedReceiptBlob);
 
+                // IA (Firebase AI Logic): lê a imagem direto; sem internet ou em erro, segue com o OCR local.
+                if (typeof vaAIReceipt === 'function' && navigator.onLine && currentUser) {
+                    setReceiptOcrProgress(30, 'Lendo com IA…');
+                    try {
+                        const aiReceipt = await vaAIReceipt(selectedReceiptBlob, prepared.rawText);
+                        if (aiReceipt) {
+                            fillReceiptReview(aiReceipt);
+                            setReceiptOcrProgress(100, 'Leitura concluída. Confira os campos.');
+                            return;
+                        }
+                    } catch (aiErr) {
+                        console.warn('IA indisponível, usando leitura local:', aiErr);
+                    }
+                }
+
                 let rawText = prepared.rawText;
                 if (!rawText) {
                     let ocrTimeoutId;
@@ -3022,30 +3021,6 @@
 
         /* --- New Transaction Type & Value Logic --- */
         // let currentTransactionType = 'income'; // DUPLICADO DESATIVADO
-        function setTransactionType_OLD(type) {
-            currentTransactionType = type;
-            const ti = document.getElementById('toggleIncome');
-            const te = document.getElementById('toggleExpense');
-            const ri = document.getElementById('radioIncome');
-            const re = document.getElementById('radioExpense');
-            const vd = document.getElementById('transactionValue');
-            if (type === 'income') {
-                ti.classList.remove('inactive');
-                te.classList.add('inactive');
-                ri.classList.add('filled');
-                re.classList.remove('filled');
-                vd.classList.remove('expense-color');
-            } else {
-                ti.classList.add('inactive');
-                te.classList.remove('inactive');
-                ri.classList.remove('filled');
-                re.classList.add('filled');
-                vd.classList.add('expense-color');
-            }
-        }
-        function saveNewTransaction_OLD() {
-            addTransaction(currentTransactionType);
-        }
 
         function updateDatePillText() {
             var di = document.getElementById('transactionDate');
@@ -5450,11 +5425,9 @@
             }
 
             const cleanText = rawText.trim();
-            const geminiKey = localStorage.getItem('gemini_api_key') || window.GEMINI_API_KEY;
-
-            if (geminiKey) {
+            if (typeof vaAIVoice === 'function' && navigator.onLine && currentUser) {
                 try {
-                    const aiResult = await parseWithGeminiAPI(cleanText, geminiKey);
+                    const aiResult = await vaAIVoice(cleanText);
                     if (aiResult && aiResult.value) return aiResult;
                 } catch (e) {
                     console.warn('Fallback para IA local após erro no Gemini:', e);
@@ -5464,45 +5437,6 @@
             return parseWithLocalAI(cleanText);
         }
 
-        async function parseWithGeminiAPI(transcript, apiKey) {
-            const todayStr = typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0];
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-            const prompt = `Analise a seguinte frase falada em português do Brasil para extrair os dados de uma transação financeira:
-"${transcript}"
-Data atual de referência: ${todayStr}
-
-Responda SOMENTE um objeto JSON válido com este formato:
-{
-  "type": "income" ou "expense",
-  "value": número positivo (ex: 45.50),
-  "category": uma entre ["alimentacao","mercado","combustivel","manutencao_veiculo","transporte","moradia","saude","educacao","lazer","salario","freelance","investimentos","outros"],
-  "description": "descrição concisa e limpa (máx 50 caracteres)",
-  "date": "YYYY-MM-DD"
-}`;
-
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: { responseMimeType: "application/json" }
-                })
-            });
-
-            if (!response.ok) throw new Error(`Gemini API Error: ${response.status}`);
-            const data = await response.json();
-            const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!textResponse) throw new Error('Resposta vazia da IA Gemini');
-            const parsed = JSON.parse(textResponse);
-            return {
-                type: parsed.type === 'income' ? 'income' : 'expense',
-                value: parseFloat(parsed.value) || 0,
-                category: parsed.category || 'outros',
-                description: parsed.description || 'Transação por Voz',
-                date: parsed.date || todayStr,
-                confidence: 0.99
-            };
-        }
 
         function parseWithLocalAI(input) {
             const raw = input.trim();
