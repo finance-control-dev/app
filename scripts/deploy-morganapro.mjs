@@ -69,8 +69,9 @@ console.log(`Morgana: ${keptCount} arquivos mantidos; Vou anotar: ${Object.keys(
 const config = structuredClone(live.config || {});
 config.rewrites = [{ glob: `${PREFIX}/**`, path: `${PREFIX}/index.html` },
     ...(config.rewrites || []).filter(r => !String(r.glob || '').startsWith(PREFIX))];
-config.redirects = [{ glob: PREFIX, location: `${PREFIX}/`, statusCode: 301 },
-    ...(config.redirects || []).filter(r => !String(r.glob || '').startsWith(PREFIX))];
+// Regex exata: glob "/vouanotar" também casa "/vouanotar/" e cria um loop.
+config.redirects = [{ regex: `^${PREFIX}$`, location: `${PREFIX}/`, statusCode: 301 },
+    ...(config.redirects || []).filter(r => !String(r.glob || r.regex || '').replace('^', '').startsWith(PREFIX))];
 config.headers = [
     ...(config.headers || []).filter(h => !String(h.glob || '').startsWith(PREFIX)),
     { glob: `${PREFIX}/**`, headers: { 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=()' } },
