@@ -6,11 +6,13 @@
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Vou anotar</title>
-    <link rel="icon" type="image/png" href="./assets/icons/favicon.png">
-    <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon.png">
+    <link rel="icon" type="image/png" href="./assets/icons/favicon-48.png">
+    <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon-48.png">
     <!-- Heavy libraries (xlsx, tesseract, pdf.js) are loaded on-demand via ensureXLSX, ensureTesseract, ensurePdfLib -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
     <link rel="preload" href="./assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <style>
         @font-face { font-family: 'Inter'; font-style: normal; font-weight: 300 900; font-display: swap;
@@ -22,9 +24,8 @@
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261213_33">
-    <link rel="stylesheet" href="./css/features.css?v=20261213_33">
+    <link rel="stylesheet" href="./css/styles.css?v=20261213_34">
+    <link rel="stylesheet" href="./css/features.css?v=20261213_34">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -1096,7 +1097,7 @@ body.light .apple-tab-item.active {
             <button type="button" class="icon-toggle-btn" id="langToggleBtn" onclick="toggleLanguage()"
                 title="Mudar Idioma">
                 <!-- Icon will be set by JS -->
-                <img src="https://flagcdn.com/w40/br.png" alt="Brazil Flag"
+                <img src="./assets/flags/br.png" alt="Brazil Flag"
                     style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">
             </button>
 
@@ -3261,9 +3262,9 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261213_33"></script>
-    <script defer src="./js/features.js?v=20261213_33"></script>
-    <script defer src="./js/extras.js?v=20261213_33"></script>
+    <script defer src="./js/app.js?v=20261213_34"></script>
+    <script defer src="./js/features.js?v=20261213_34"></script>
+    <script defer src="./js/extras.js?v=20261213_34"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';

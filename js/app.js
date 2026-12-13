@@ -41,13 +41,40 @@
         db.enablePersistence({ synchronizeTabs: true }).catch(err => {
             console.warn('Modo offline indisponível neste navegador:', err && err.code);
         });
-        const storage = firebase.storage();
-        try {
-            storage.setMaxUploadRetryTime(3000);
-            storage.setMaxOperationRetryTime(3000);
-        } catch (storageConfigErr) {
-            console.warn("Aviso ao configurar retry time do Storage:", storageConfigErr);
+        // Storage (comprovantes) carrega sob demanda: tira ~40 KB de JS da abertura do app.
+        let storagePromise = null;
+        function loadStorage() {
+            if (!storagePromise) {
+                storagePromise = new Promise((resolve, reject) => {
+                    if (firebase.storage) return resolve();
+                    const sc = document.createElement('script');
+                    sc.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js';
+                    sc.onload = resolve;
+                    sc.onerror = () => { storagePromise = null; reject(new Error('Storage indisponível')); };
+                    document.head.appendChild(sc);
+                }).then(() => {
+                    const st = firebase.storage();
+                    try { st.setMaxUploadRetryTime(3000); st.setMaxOperationRetryTime(3000); } catch (_) {}
+                    return st;
+                });
+            }
+            return storagePromise;
         }
+        // Mesma interface usada no app (ref().put/getDownloadURL/listAll/fullPath), resolvida na hora do uso.
+        const storage = {
+            ref(path) {
+                const real = () => loadStorage().then(st => st.ref(path));
+                return {
+                    fullPath: String(path).replace(/^\/+/, ''),
+                    put: (data, meta) => real().then(r => r.put(data, meta)),
+                    getDownloadURL: () => real().then(r => r.getDownloadURL()),
+                    listAll: () => real().then(r => r.listAll()),
+                    delete: () => real().then(r => r.delete())
+                };
+            }
+        };
+        // Pré-carrega quando o aparelho estiver ocioso, para o primeiro comprovante não esperar.
+        (window.requestIdleCallback || (cb => setTimeout(cb, 4000)))(() => loadStorage().catch(() => {}), { timeout: 8000 });
         const googleProvider = new firebase.auth.GoogleAuthProvider();
         googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -353,13 +380,13 @@
                 const btn = document.getElementById('langToggleBtn');
                 if (btn) {
                     if (lang === 'pt-BR') {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/br.png" alt="Bandeira do Brasil" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/br.png" alt="Bandeira do Brasil" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Idioma: Português";
                     } else if (lang === 'es') {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/es.png" alt="Bandera de España" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/es.png" alt="Bandera de España" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Idioma: Español";
                     } else {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/us.png" alt="USA Flag" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/us.png" alt="USA Flag" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Language: English";
                     }
                 }
@@ -5805,4 +5832,14 @@
 // Service Worker Registration
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js');
+    // Versão nova baixada em segundo plano: vale na próxima abertura, ou ao voltar ao app
+    // depois de 10 min fora (nada digitado se perde nesse caso).
+    let appUpdated = false, hiddenAt = 0;
+    navigator.serviceWorker.addEventListener('message', ev => {
+        if (ev.data && ev.data.type === 'APP_UPDATED') appUpdated = true;
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+        if (appUpdated && hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) location.reload();
+    });
 }
