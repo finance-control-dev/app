@@ -757,6 +757,17 @@
         function exportSearchResultsToExcel() { if (lastSearchResults.length === 0) { showNotification(t('noExport'), 'warning'); return; } exportToExcel(lastSearchResults, `busca-financeira-${getTodayInBrasiliaISO()}`); }
 
         function getTodayInBrasiliaISO() { const n = new Date(); const b = new Date(n.getTime() - 3 * 60 * 60 * 1000); return b.toISOString().split('T')[0]; }
+        // Soma dias a uma data 'AAAA-MM-DD' sem depender do fuso do aparelho.
+        function shiftISODate(iso, days) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+        // Segunda e domingo da semana ISO 'AAAA-Www' (o mesmo formato do <input type="week">).
+        function isoWeekRange(weekStr) {
+            const [yr, wn] = String(weekStr).split('-W').map(Number);
+            if (!yr || !wn) return null;
+            const jan4 = new Date(Date.UTC(yr, 0, 4));
+            const mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (wn - 1) * 7);
+            const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
+            return { start: mon.toISOString().slice(0, 10), end: sun.toISOString().slice(0, 10) };
+        }
         function getWeekRangeFromDate(inputDate) { const d = new Date(inputDate + 'T00:00:00Z'); const dow = d.getUTCDay(); const dowISO = dow === 0 ? 7 : dow; const s = new Date(d); s.setUTCDate(d.getUTCDate() - dowISO + 1); const e = new Date(s); e.setUTCDate(s.getUTCDate() + 6); return { start: s.toISOString().split('T')[0], end: e.toISOString().split('T')[0] }; }
 
         let monthPickerCurrentYear = new Date().getFullYear(); let selectedMonths = new Set();
@@ -843,7 +854,7 @@
                 time: currentTime, // Auto-generated
                 value: parseFloat(v.toFixed(2)), // Ensure proper decimal
                 category: String(c).substring(0, 50), // Limit category length
-                description: escapeHtml(String(desc)).substring(0, 100), // Escape and limit
+                description: plainText(desc).substring(0, 100),
                 favorite: !!f,
                 createdAt: new Date().toISOString(),
                 deleted: false
@@ -1019,7 +1030,7 @@
             if (typeSelect) typeSelect.value = tx.type;
             document.getElementById('editTransactionValue').value = tx.value;
             document.getElementById('editTransactionCategory').value = tx.category;
-            document.getElementById('editTransactionDescription').value = tx.description;
+            document.getElementById('editTransactionDescription').value = plainText(tx.description);
             document.getElementById('editTransactionFavorite').checked = !!tx.favorite;
             setupEditModalReceiptUI(tx);
             showModal('editTransactionModal');
@@ -1293,7 +1304,7 @@
 
             db.collection('goals').add({
                 userId: currentUser.uid,
-                description: escapeHtml(d),
+                description: plainText(d),
                 target: tg,
                 current: c,
                 order: goals.length,
@@ -1307,7 +1318,7 @@
                 showNotification("Erro ao salvar no servidor: " + (error.message || "desconhecido"), "error");
             });
         }
-        function editGoal(id) { const g = goals.find(g => g.id === id); if (!g) return; editingGoalId = id; document.getElementById('editGoalDescription').value = g.description; document.getElementById('editGoalTarget').value = g.target; document.getElementById('editGoalCurrent').value = g.current; showModal('editGoalModal'); }
+        function editGoal(id) { const g = goals.find(g => g.id === id); if (!g) return; editingGoalId = id; document.getElementById('editGoalDescription').value = plainText(g.description); document.getElementById('editGoalTarget').value = g.target; document.getElementById('editGoalCurrent').value = g.current; showModal('editGoalModal'); }
         function saveGoalEdit() {
             const d = document.getElementById('editGoalDescription').value.trim();
             const tg = parseFloat(document.getElementById('editGoalTarget').value);
@@ -1334,7 +1345,7 @@
             }
 
             db.collection('goals').doc(editingGoalId).update({
-                description: escapeHtml(d),
+                description: plainText(d),
                 target: tg,
                 current: c,
                 userId: currentUser.uid
@@ -1422,7 +1433,7 @@
 
         function toggleSummary(type) { const c = document.getElementById(type + 'SummaryContent'); if (c && c.previousElementSibling) { const ic = c.previousElementSibling.querySelector('.expand-icon'); c.classList.toggle('expanded'); if (ic) ic.classList.toggle('expanded'); } }
         function updateDailySummary() { const el = document.getElementById('dailySummaryDate'); if (!el || !el.value) return; const daily = getActiveTransactions().filter(t => t.date === el.value); updateSummaryView('dailySummary', daily); }
-        function updateWeeklySummary() { const el = document.getElementById('weeklySummaryDate'); if (!el || !el.value) return; const wi = el.value; const [yr, wn] = wi.split('-W'); if (!yr || !wn || isNaN(parseInt(wn, 10))) return; const fy = new Date(Date.UTC(parseInt(yr, 10), 0, 1)); const ds = (wn - 1) * 7; const sd = new Date(fy.getTime() + ds * 86400000); const dow = sd.getUTCDay(); const diff = sd.getUTCDate() - dow + (dow === 0 ? -6 : 1); const mon = new Date(sd.setUTCDate(diff)); const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6); const ss = mon.toISOString().split('T')[0]; const es = sun.toISOString().split('T')[0]; const weekly = getActiveTransactions().filter(t => t.date >= ss && t.date <= es); updateSummaryView('weeklySummary', weekly); }
+        function updateWeeklySummary() { const el = document.getElementById('weeklySummaryDate'); if (!el || !el.value) return; const wi = el.value; const wr = isoWeekRange(wi); if (!wr) return; const ss = wr.start; const es = wr.end; const weekly = getActiveTransactions().filter(t => t.date >= ss && t.date <= es); updateSummaryView('weeklySummary', weekly); }
         function updateMonthlySummary() { const el = document.getElementById('monthlySummaryDate'); if (!el || !el.value) return; const monthly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('monthlySummary', monthly); }
         function updateYearlySummary() { const el = document.getElementById('yearlySummaryDate'); if (!el || !el.value) return; const yearly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('yearlySummary', yearly); }
         function updateSummaryView(pfx, list) { updateSummaryStats(pfx, list); const l = document.getElementById(pfx + 'Transactions'); if (!l) return; if (list.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsPeriod') + '</div>'; return; } const s = [...list].sort((a, b) => b.date.localeCompare(a.date)); renderProgressive(l, s, tx => renderTransactionItem(tx)); }
@@ -1642,7 +1653,7 @@
             if (openTabText) openTabText.textContent = t('openInNewTab');
             if (subtitleEl) {
                 const typeSign = tx.type === 'income' ? '+' : '-';
-                subtitleEl.textContent = `${escapeHtml(tx.description || t('newTransaction'))} • ${typeSign}${formatCurrency(tx.value)} • ${formatDateForDisplay(tx.date)}`;
+                subtitleEl.textContent = `${plainText(tx.description || t('newTransaction'))} • ${typeSign}${formatCurrency(tx.value)} • ${formatDateForDisplay(tx.date)}`;
             }
 
             if (tx.receiptBase64) {
@@ -1939,7 +1950,16 @@
         function showModal(id) { document.getElementById(id).classList.add('active'); }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
         function showNotification(msg, type = 'info') { const n = document.getElementById('notifications'); const el = document.createElement('div'); el.className = `notification ${type}`; el.textContent = msg; n.appendChild(el); setTimeout(() => { el.remove(); }, 1500); }
-        function escapeHtml(text) { if (!text) return ''; const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}; return String(text).replace(/[&<>"']/g, m => map[m]); }
+        // Texto puro: desfaz escapes gravados por versões antigas (até repetidos, ex.: "&amp;amp;").
+        function plainText(text) {
+            if (text == null) return '';
+            let s = String(text), prev;
+            const map = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'" };
+            do { prev = s; s = s.replace(/&(amp|lt|gt|quot|#0?39);/g, m => map[m]); } while (s !== prev);
+            return s;
+        }
+        // Escapa para HTML; o dado é sempre gravado puro, então nunca escapa duas vezes.
+        function escapeHtml(text) { if (!text) return ''; const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}; return plainText(text).replace(/[&<>"']/g, m => map[m]); }
 
         let isSyncingFromRemote = false;
         async function loadDataFromFirebase() {
@@ -2626,7 +2646,7 @@
 
             document.getElementById('receiptDate').value = receipt.data || '';
 
-            document.getElementById('receiptDescription').value = receipt.description || '';
+            document.getElementById('receiptDescription').value = plainText(receipt.description);
             document.getElementById('receiptCategory').value = receipt.category || '';
 
             // Marca o tipo detectado (despesa ou receita)
@@ -2885,7 +2905,7 @@
                     time: receiptExtractedTime || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
                     value: Number(value.toFixed(2)),
                     category,
-                    description: escapeHtml(description),
+                    description: plainText(description),
                     favorite: false,
                     createdAt: now.toISOString(),
                     deleted: false
@@ -3330,7 +3350,7 @@
             if (!cf) return;
             editingContaFixaId = id;
             document.getElementById('cfModalTitle').textContent = 'Editar Conta Fixa';
-            document.getElementById('cfBillName').value = cf.name;
+            document.getElementById('cfBillName').value = plainText(cf.name);
             document.getElementById('cfBillValue').value = cf.value;
             document.getElementById('cfBillCategory').value = cf.category || '📦';
             document.getElementById('cfBillDueDay').value = cf.dueDay || 10;
@@ -3375,7 +3395,7 @@
 
             const data = {
                 userId: currentUser.uid,
-                name: escapeHtml(name), value, category, dueDay,
+                name: plainText(name), value, category, dueDay,
                 paid: false,
                 isInstallment: false,
                 createdAt: new Date().toISOString()
@@ -3396,7 +3416,7 @@
             }
 
             if (editingContaFixaId) {
-                db.collection('contasFixas').doc(editingContaFixaId).update({ name: escapeHtml(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince })
+                db.collection('contasFixas').doc(editingContaFixaId).update({ name: plainText(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince })
                     .then(() => { showNotification('Conta atualizada!', 'success'); closeModal('addContaFixaModal'); })
                     .catch(e => console.error(e));
             } else {
@@ -3523,7 +3543,7 @@
                 
                 parcelas.push({
                     userId: currentUser.uid,
-                    name: escapeHtml(plotName),
+                    name: plainText(plotName),
                     value: parseFloat(plotVal.toFixed(2)),
                     category: category,
                     dueDay: parseInt(d),
@@ -3985,7 +4005,7 @@
                     
                     // Agenda véspera
                     if (dayBefore > now && (nMode === 'both' || nMode === 'prev')) {
-                        reg.showNotification(`Vencimento Amanhã: ${cf.name}`, {
+                        reg.showNotification(`Vencimento Amanhã: ${plainText(cf.name)}`, {
                             body: `Sua conta no valor de ${formatCurrency(cf.value)} vence amanhã!`,
                             icon: './assets/icons/icon-192.png',
                             tag: `cf_${cf.id}_vesp_${targetDate.getTime()}`,
@@ -3995,7 +4015,7 @@
                     
                     // Agenda dia
                     if (targetDate > now && (nMode === 'both' || nMode === 'day')) {
-                        reg.showNotification(`Vence Hoje: ${cf.name}`, {
+                        reg.showNotification(`Vence Hoje: ${plainText(cf.name)}`, {
                             body: `Não esqueça de pagar sua conta de ${formatCurrency(cf.value)} hoje às ${nTime}.`,
                             icon: './assets/icons/icon-192.png',
                             tag: `cf_${cf.id}_hoje_${targetDate.getTime()}`,
@@ -4029,7 +4049,7 @@
         function getTxSearchText(tx) {
             let text = txSearchTextCache.get(tx);
             if (text === undefined) {
-                text = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                text = normalizeFilterText(`${plainText(tx.description)} ${getCategoryLabel(tx.category)}`);
                 txSearchTextCache.set(tx, text);
             }
             return text;
@@ -4246,14 +4266,9 @@
             } else if (period === 'week') {
                 const week = document.getElementById('chartWeek')?.value;
                 if (!week) return { labels: [], income: [], expense: [], transactions: [], byCategory: new Map(), totalIncome: 0, totalExpense: 0 };
-                const [year, weekNumber] = week.split('-W').map(Number);
-                const firstDay = new Date(Date.UTC(year, 0, 1 + (weekNumber - 1) * 7));
-                const weekday = firstDay.getUTCDay() || 7;
-                firstDay.setUTCDate(firstDay.getUTCDate() - weekday + 1);
-                const lastDay = new Date(firstDay);
-                lastDay.setUTCDate(lastDay.getUTCDate() + 6);
-                startDate = firstDay.toISOString().slice(0, 10);
-                endDate = lastDay.toISOString().slice(0, 10);
+                const wr = isoWeekRange(week);
+                startDate = wr ? wr.start : today;
+                endDate = wr ? wr.end : today;
             } else if (period === 'year') {
                 const year = document.getElementById('chartYear')?.value;
                 if (!year) return { labels: [], income: [], expense: [], transactions: [], byCategory: new Map(), totalIncome: 0, totalExpense: 0 };
@@ -5408,7 +5423,7 @@
             if (catSelect && data.category) catSelect.value = data.category;
 
             const descInput = document.getElementById('voiceDescription');
-            if (descInput) descInput.value = data.description || '';
+            if (descInput) descInput.value = plainText(data.description);
 
             const dateInput = document.getElementById('voiceDate');
             if (dateInput && data.date) dateInput.value = data.date;
@@ -5445,13 +5460,9 @@
             // 1. Date Detection
             let date = typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0];
             if (/\banteontem\b/i.test(text)) {
-                const d = new Date();
-                d.setDate(d.getDate() - 2);
-                date = d.toISOString().split('T')[0];
+                date = shiftISODate(date, -2);
             } else if (/\bontem\b/i.test(text)) {
-                const d = new Date();
-                d.setDate(d.getDate() - 1);
-                date = d.toISOString().split('T')[0];
+                date = shiftISODate(date, -1);
             } else {
                 const dateMatch = text.match(/\bdia\s+(\d{1,2})(?:\s+de\s+(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?/i);
                 if (dateMatch) {
@@ -5465,8 +5476,8 @@
                         if (mIdx !== -1) month = mIdx;
                     }
                     if (day >= 1 && day <= 31) {
-                        const parsedD = new Date(year, month, day);
-                        date = parsedD.toISOString().split('T')[0];
+                        const parsedD = new Date(Date.UTC(year, month, day));
+                        if (parsedD.getUTCMonth() === month) date = parsedD.toISOString().slice(0, 10);
                     }
                 }
             }
@@ -5700,7 +5711,7 @@
                     time: currentTime,
                     value: parseFloat(value.toFixed(2)),
                     category: String(category).substring(0, 50),
-                    description: escapeHtml(String(description)).substring(0, 100),
+                    description: plainText(description).substring(0, 100),
                     favorite: false,
                     createdAt: new Date().toISOString(),
                     source: 'voice',

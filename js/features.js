@@ -16,7 +16,7 @@
         '🚗': 'transporte', '🏥': 'saude', '📚': 'educacao', '🎬': 'lazer', '💳': 'outros', '🏋': 'saude', '📦': 'outros' };
 
     const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = s => escapeHtml(s == null ? '' : String(s));
     const money = v => formatCurrency(v);
     const ymOf = d => String(d || '').slice(0, 7);
     const todayISO = () => (typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().slice(0, 10));
@@ -416,7 +416,7 @@
                 if (!b) return;
                 const t = activeTxs().find(x => x.id === b.dataset.tx);
                 if (!t) return;
-                $('transactionDescription').value = String(t.description || '').replace(/&amp;/g, '&');
+                $('transactionDescription').value = plainText(t.description);
                 $('transactionCategory').value = t.category;
                 $('transactionValue').value = Number(t.value).toFixed(2);
                 if (navigator.vibrate) { try { navigator.vibrate(6); } catch (_) {} }
@@ -429,7 +429,7 @@
         const { list } = frequentTemplates();
         $('vaQuickChipsWrap').hidden = !list.length;
         box.innerHTML = list.map(t => `<button type="button" class="va-chip ${t.type}" data-tx="${esc(t.id)}">
-            <span>${t.description}</span><small>${money(t.value)}</small></button>`).join('');
+            <span>${esc(t.description)}</span><small>${money(t.value)}</small></button>`).join('');
     }
 
     let suggestTimer = null;
@@ -622,7 +622,7 @@
                 <div class="va-import-top"><span>${esc(r.desc)}</span>
                   <strong class="${r.type}">${r.type === 'income' ? '+' : '−'}${money(r.value)}</strong></div>
                 <div class="va-import-sub">${r.date.split('-').reverse().join('/')}${r.dup ? ' · <em>já existe</em>' : ''}
-                  <select data-i="${i}" class="va-import-cat" aria-label="Categoria">${opts.replace(`value="${r.category}"`, `value="${r.category}" selected`)}</select></div>
+                  <select data-i="${i}" class="va-import-cat" aria-label="Categoria">${opts.replace(`value="${esc(r.category)}"`, `value="${esc(r.category)}" selected`)}</select></div>
               </div>
             </div>`).join('');
         updateImportSummary();

@@ -14,7 +14,7 @@
         'saude', 'educacao', 'lazer', 'salario', 'freelance', 'investimentos', 'outros'];
 
     const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = s => escapeHtml(s == null ? '' : String(s));
     const money = v => formatCurrency(v);
     const toast = (...a) => (window.vaToast ? window.vaToast(...a) : showNotification(a[0], 'success'));
     const todayISO = () => getTodayInBrasiliaISO();
@@ -188,7 +188,7 @@ Responda só um objeto JSON:
         updatePayHint();
         const w = sharedWallet();
         $('vaWalletToggle').hidden = !w;
-        if (w) $('vaWalletLabel').textContent = `Lançar na carteira "${w.name}"`;
+        if (w) $('vaWalletLabel').textContent = `Lançar na carteira "${plainText(w.name)}"`;
     }
     function updatePayHint() {
         const sel = $('vaPaySelect'), hint = $('vaPayHint');
@@ -239,7 +239,7 @@ Responda só um objeto JSON:
             const value = (i === n - 1 ? cents - base * (n - 1) : base) / 100;
             const doc = {
                 userId: currentUser.uid, type, value, category, favorite: fav, time,
-                description: escapeHtml(desc).substring(0, 90) + (n > 1 ? ` (${i + 1}/${n})` : ''),
+                description: plainText(desc).substring(0, 90) + (n > 1 ? ` (${i + 1}/${n})` : ''),
                 createdAt: now.toISOString(), deleted: false
             };
             if (card) {
@@ -258,7 +258,7 @@ Responda só um objeto JSON:
             await batch.commit();
             clearTransactionForm();
             if ($('vaWalletCheck')) $('vaWalletCheck').checked = false;
-            toast(card ? (n > 1 ? `Compra em ${n}x lançada no cartão ${card.name}` : `Compra lançada no cartão ${card.name}`) : 'Lançado na carteira compartilhada');
+            toast(card ? (n > 1 ? `Compra em ${n}x lançada no cartão ${plainText(card.name)}` : `Compra lançada no cartão ${plainText(card.name)}`) : 'Lançado na carteira compartilhada');
         } catch (err) {
             console.error('Erro ao salvar:', err);
             showNotification('Erro ao salvar lançamento', 'error');
@@ -301,7 +301,7 @@ Responda só um objeto JSON:
               </div>
               <div class="va-invoice-total"><span>${money(total)}</span><small>vence ${fmtDate(due)}</small></div>
               ${items.length ? `<div class="va-invoice-items">${items.map(t => `<div class="va-invoice-item">
-                    <div><span>${t.description}</span><small>${fmtDate(t.purchaseDate || t.date)} · ${getCategoryLabel(t.category)}</small></div>
+                    <div><span>${esc(t.description)}</span><small>${fmtDate(t.purchaseDate || t.date)} · ${getCategoryLabel(t.category)}</small></div>
                     <strong>${money(t.value)}</strong></div>`).join('')}</div>` : '<p class="va-hint">Nenhuma compra nesta fatura.</p>'}
               ${items.length ? `<button type="button" class="va-btn va-btn-block" onclick="vaToggleInvoicePaid('${esc(card.id)}','${ym}')">${paid ? 'Desmarcar pagamento' : 'Marcar fatura como paga'}</button>` : ''}
             </article>`;
@@ -350,7 +350,7 @@ Responda só um objeto JSON:
         const colors = ['#7C3AED', '#0EA5E9', '#F97316', '#10B981', '#EF4444', '#111827'];
         let color = (c && c.color) || colors[0];
         $('vaCardTitle').textContent = c ? 'Editar cartão' : 'Novo cartão';
-        $('vaCardName').value = c ? c.name : '';
+        $('vaCardName').value = c ? plainText(c.name) : '';
         $('vaCardClosing').value = c ? c.closingDay : 3;
         $('vaCardDue').value = c ? c.dueDay : 10;
         $('vaCardLimit').value = c && c.limit ? c.limit : '';
@@ -428,7 +428,7 @@ Responda só um objeto JSON:
               <div><small>Entradas</small><strong class="pos">${money(inc)}</strong></div></div>
             ${Object.keys(byAuthor).length ? `<div class="va-top"><div class="va-top-title">Quem gastou</div>${Object.entries(byAuthor).map(([n, v]) =>
                 `<div class="va-top-row"><span>${esc(n)}</span><strong>${money(v)}</strong></div>`).join('')}</div>` : ''}
-            <div class="va-invoice-items">${recent.map(t => `<div class="va-invoice-item"><div><span>${t.description}</span>
+            <div class="va-invoice-items">${recent.map(t => `<div class="va-invoice-item"><div><span>${esc(t.description)}</span>
                 <small>${fmtDate(t.date)} · ${esc(t.authorName || '')} · ${getCategoryLabel(t.category)}</small></div>
                 <strong class="${t.type === 'income' ? 'pos' : ''}">${t.type === 'income' ? '+' : ''}${money(t.value)}</strong></div>`).join('') || '<p class="va-hint">Nenhum lançamento compartilhado ainda. Na tela de lançar, marque "Lançar na carteira".</p>'}</div>
             <button type="button" class="va-btn va-btn-block va-btn-ghost" onclick="vaLeaveWallet()">Sair da carteira</button>`;
@@ -445,7 +445,7 @@ Responda só um objeto JSON:
         const code = rid(12);
         try {
             await db.collection('walletInvites').doc(code).set({ walletId: w.id, createdBy: currentUser.uid, createdAt: new Date().toISOString() });
-            const text = `Entre na minha carteira "${w.name}" no Vou anotar: abra o app, vá em Carteira compartilhada > Entrar com código e use ${code}`;
+            const text = `Entre na minha carteira "${plainText(w.name)}" no Vou anotar: abra o app, vá em Carteira compartilhada > Entrar com código e use ${code}`;
             if (navigator.share) await navigator.share({ text }).catch(() => {});
             else { await navigator.clipboard.writeText(code).catch(() => {}); toast(`Código ${code} copiado`, null, null, 8000); }
         } catch (_) { showNotification('Não foi possível gerar o convite', 'error'); }
@@ -463,7 +463,7 @@ Responda só um objeto JSON:
     };
     window.vaLeaveWallet = async () => {
         const w = sharedWallet(); if (!w) return;
-        if (!confirm(`Sair da carteira "${w.name}"? Seus lançamentos continuam na sua conta.`)) return;
+        if (!confirm(`Sair da carteira "${plainText(w.name)}"? Seus lançamentos continuam na sua conta.`)) return;
         try {
             if (w.ownerId === currentUser.uid && w.members.length === 1) await db.collection('wallets').doc(w.id).delete();
             else await db.collection('wallets').doc(w.id).update({ members: firebase.firestore.FieldValue.arrayRemove(currentUser.uid) });
