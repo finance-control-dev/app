@@ -794,7 +794,7 @@ REGRAS
     }
 
     /* ---------- Cópia no Google Drive (pasta "Vou anotar - Backups") ---------- */
-    let driveOn = localStorage.getItem('vaDriveOn') === '1';
+    let driveOn = localStorage.getItem('vaDriveOn') !== '0';  // ligado por padrão
     let driveToken = null, driveExp = 0;
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
     const lastDrive = () => localStorage.getItem('vaDriveLast') || '';
@@ -991,7 +991,7 @@ REGRAS
         bar = document.createElement('div');
         bar.id = 'vaDriveBar';
         bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9000;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#312e81;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:.9rem;max-width:520px;margin:0 auto;';
-        bar.innerHTML = '<span>Cópia de hoje no Google Drive pendente</span>';
+        bar.innerHTML = '<span>Salvar a cópia de hoje no seu Google Drive</span>';
         const go = document.createElement('button');
         go.type = 'button'; go.className = 'btn btn-primary'; go.textContent = 'Enviar';
         go.addEventListener('click', () => { bar.remove(); backupNowFromTap(); });
