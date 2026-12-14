@@ -28,27 +28,39 @@
     /* ------------------------------------------------------------------ */
     /* IA (Firebase AI Logic — só para usuários logados, sem chave no app)   */
     /* ------------------------------------------------------------------ */
-    async function aiGenerate(parts, timeoutMs) {
-        if (!auth.currentUser) throw new Error('sem login');
+    async function aiCall(model, parts, timeoutMs, schema) {
         const token = await auth.currentUser.getIdToken();
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeoutMs || 20000);
         try {
-            const res = await fetch(`https://firebasevertexai.googleapis.com/v1beta/projects/${firebaseConfig.projectId}/models/${AI_MODEL}:generateContent`, {
+            const generationConfig = { responseMimeType: 'application/json', temperature: 0 };
+            if (schema) generationConfig.responseSchema = schema;
+            const res = await fetch(`https://firebasevertexai.googleapis.com/v1beta/projects/${firebaseConfig.projectId}/models/${model}:generateContent`, {
                 method: 'POST',
                 signal: ctrl.signal,
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': firebaseConfig.apiKey, 'Authorization': 'Firebase ' + token },
-                body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } })
+                body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig })
             });
-            if (!res.ok) throw new Error('IA respondeu ' + res.status);
+            if (!res.ok) { const e = new Error('IA respondeu ' + res.status); e.status = res.status; throw e; }
             const data = await res.json();
             const text = data.candidates && data.candidates[0] && data.candidates[0].content.parts.map(p => p.text || '').join('');
             if (!text) throw new Error('IA sem resposta');
-            const parsed = JSON.parse(text);
+            const parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
             return Array.isArray(parsed) ? parsed[0] : parsed;
         } finally {
             clearTimeout(timer);
         }
+    }
+    // models: o primeiro é o preferido; se falhar (modelo indisponível, cota, erro), tenta o seguinte.
+    async function aiGenerate(parts, timeoutMs, opts) {
+        if (!auth.currentUser) throw new Error('sem login');
+        const models = (opts && opts.models) || [AI_MODEL];
+        let lastErr;
+        for (const m of models) {
+            try { return await aiCall(m, parts, timeoutMs, opts && opts.schema); }
+            catch (e) { lastErr = e; console.warn('IA', m, 'falhou:', e && e.message); }
+        }
+        throw lastErr;
     }
     const cleanCat = c => (CATEGORIES.includes(c) ? c : 'outros');
     const cleanDate = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : '');
@@ -78,31 +90,132 @@ Responda só um objeto JSON: {"type":"income"|"expense","value":número positivo
         });
     }
 
+    const RECEIPT_MODELS = ['gemini-3.5-flash', AI_MODEL];
+    const RECEIPT_SCHEMA = {
+        type: 'OBJECT',
+        properties: {
+            tipo_documento: { type: 'STRING', enum: ['pix', 'transferencia', 'boleto', 'cupom_fiscal', 'nota_fiscal', 'cartao', 'fatura', 'recibo', 'outro'] },
+            valor: { type: 'NUMBER' },
+            valor_texto: { type: 'STRING' },
+            data: { type: 'STRING' },
+            hora: { type: 'STRING' },
+            pagador: { type: 'STRING' },
+            recebedor: { type: 'STRING' },
+            estabelecimento: { type: 'STRING' },
+            banco: { type: 'STRING' },
+            forma_pagamento: { type: 'STRING' },
+            parcelas: { type: 'INTEGER' },
+            tipo: { type: 'STRING', enum: ['expense', 'income'] },
+            categoria: { type: 'STRING', enum: CATEGORIES },
+            descricao: { type: 'STRING' },
+            confianca: { type: 'STRING', enum: ['alta', 'media', 'baixa'] },
+            observacao: { type: 'STRING' }
+        },
+        required: ['tipo_documento', 'valor', 'valor_texto', 'data', 'tipo', 'categoria', 'descricao', 'confianca']
+    };
+
+    function parseBRNumber(s) {
+        s = String(s || '').replace(/[^\d,.-]/g, '');
+        if (!s) return NaN;
+        if (s.includes(',') && s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+        else s = s.replace(/,/g, '');
+        return parseFloat(s);
+    }
+    function normDateAny(d) {
+        d = String(d || '').trim();
+        let m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+        m = d.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+        if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
+        return '';
+    }
+    function validISO(iso) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }
+    const diffDays = (a, b) => Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 86400000);
+    const LEVELS = ['baixa', 'media', 'alta'];
+    const lower = (c, to) => LEVELS[Math.min(LEVELS.indexOf(c), LEVELS.indexOf(to))];
+
     window.vaAIReceipt = async function (blob, ocrText) {
-        if (!blob || blob.size > 3.5 * 1024 * 1024) return null;
+        if (!blob || blob.size > 6 * 1024 * 1024) return null;
         const mime = blob.type === 'application/pdf' ? 'application/pdf' : (blob.type || 'image/jpeg');
         const data = await blobToBase64(blob);
         const today = todayISO();
-        const r = await aiGenerate([
-            { inlineData: { mimeType: mime, data } },
-            { text:
-`Este é um comprovante brasileiro (Pix, boleto, cupom fiscal, transferência ou nota). Hoje é ${today}.
-Responda só um objeto JSON:
-{"valor":número (total pago, positivo),"data":"AAAA-MM-DD" ou "","hora":"HH:MM" ou "","tipo":"expense" se foi pagamento/compra feito pelo usuário ou "income" se o usuário recebeu,"categoria":um de ${JSON.stringify(CATEGORIES)},"descricao":"nome do estabelecimento ou favorecido, curto","confianca":"alta"|"media"|"baixa"}` +
-                (ocrText ? `\nTexto já extraído (pode ter erros):\n${String(ocrText).slice(0, 3000)}` : '') }
-        ], 25000);
-        const valor = Math.abs(parseFloat(r && r.valor)) || 0;
+        const userName = (auth.currentUser && auth.currentUser.displayName) || '';
+        const prompt =
+`Você é um leitor de comprovantes financeiros brasileiros extremamente preciso. Leia a imagem/PDF com atenção, linha por linha, antes de responder.
+Hoje é ${today}.${userName ? ` O dono do app (o usuário) se chama "${userName}".` : ''}
+
+REGRAS
+1. valor = o valor efetivamente pago ou recebido nesta operação, em reais.
+   - Cupom/nota fiscal: use "TOTAL", "VALOR A PAGAR" ou "VALOR PAGO" (já com descontos). Nunca use subtotal, valor de um item, tributos (Lei 12.741), troco nem "valor recebido em dinheiro".
+   - Boleto pago: use "valor pago"/"valor cobrado" (com juros/multa/desconto), não o "valor do documento" se forem diferentes.
+   - Pix/transferência: o valor da transferência. Nunca use saldo, limite, tarifa isolada, código, CPF, agência, conta ou número de autenticação.
+   - Atenção ao formato brasileiro: "1.234,56" = 1234.56. Confira os centavos.
+   - valor_texto = o trecho exatamente como aparece no documento (ex.: "R$ 1.234,56").
+2. data = data em que o pagamento/transação aconteceu, no formato AAAA-MM-DD. Datas brasileiras são DD/MM/AAAA. Prefira a data de pagamento/efetivação; não use vencimento, emissão do boleto, validade nem data de nascimento. Se só houver mês por extenso (ex.: "14 dez 2026"), converta. Se não houver data, devolva "".
+3. hora = HH:MM da transação, ou "".
+4. tipo: "expense" se o usuário pagou/comprou/enviou; "income" se o usuário recebeu (ex.: "Pix recebido", "você recebeu", o usuário aparece como recebedor/favorecido/destino). Na dúvida, "expense".
+5. descricao = nome curto e legível da outra parte: para despesa, o recebedor/estabelecimento (prefira o nome fantasia ao razão social, sem "LTDA", "ME", "EIRELI", CNPJ ou CPF); para receita, quem pagou. Até 40 caracteres, sem o valor. Capitalize normalmente (não tudo em maiúsculas).
+6. categoria, pelo recebedor/itens: posto/combustível → combustivel; supermercado/atacado/hortifruti/padaria de compras → mercado; restaurante/lanchonete/iFood/bar/café → alimentacao; Uber/99/ônibus/metrô/pedágio/estacionamento → transporte; oficina/peças/pneus/lavagem → manutencao_veiculo; aluguel/condomínio/luz/água/gás/internet/telefone → moradia; farmácia/clínica/médico/plano de saúde → saude; escola/curso/livros → educacao; cinema/streaming/viagem/jogos → lazer; salário/pagamento de empresa recebido → salario; serviço prestado recebido → freelance; corretora/aplicação → investimentos; senão → outros.
+7. confianca = "alta" só se valor e data estão nítidos e sem ambiguidade; "media" se algo ficou incerto; "baixa" se a imagem está ilegível ou cortada.
+8. Não invente: o que não estiver no documento fica "" (texto) ou 0 (número). observacao = algo que o usuário deve conferir (ex.: "imagem cortada", "dois valores possíveis"), ou "".`;
+        const parts = [{ inlineData: { mimeType: mime, data } }, { text: prompt }];
+        if (ocrText) parts.push({ text: `Texto extraído do documento (use para confirmar números; a imagem prevalece se houver conflito):\n${String(ocrText).slice(0, 6000)}` });
+        const r = await aiGenerate(parts, 35000, { models: RECEIPT_MODELS, schema: RECEIPT_SCHEMA });
+        if (!r) return null;
+
+        let valor = Math.abs(Number(r.valor)) || 0;
+        const fromText = Math.abs(parseBRNumber(r.valor_texto));
+        let conf = LEVELS.includes(r.confianca) ? r.confianca : 'media';
+        const notes = [];
+        // Se o trecho lido diverge do número, confia no trecho (erro comum de vírgula/ponto).
+        if (fromText > 0 && Math.abs(fromText - valor) > 0.009) { valor = fromText; conf = lower(conf, 'media'); }
         if (!valor) return null;
-        const date = cleanDate(r.data);
+        // Confere com o texto do PDF, quando existe.
+        if (ocrText) {
+            const brl = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const flat = String(ocrText).replace(/\s+/g, '');
+            if (!flat.includes(brl) && !flat.includes(valor.toFixed(2))) { conf = lower(conf, 'media'); notes.push('confira o valor'); }
+        }
+
+        let date = normDateAny(r.data);
+        if (date && !validISO(date)) date = '';
+        if (date) {
+            const d = diffDays(date, today);
+            if (d > 1) {
+                // Provável troca dia/mês ou ano errado; tenta corrigir.
+                const [y, m, dd] = date.split('-');
+                const swapped = `${y}-${dd}-${m}`;
+                if (validISO(swapped) && diffDays(swapped, today) <= 1 && diffDays(swapped, today) > -400) date = swapped;
+                else notes.push('data no futuro');
+                conf = lower(conf, 'media');
+            } else if (d < -730) { notes.push('data muito antiga'); conf = lower(conf, 'media'); }
+        } else conf = lower(conf, 'media');
+
+        const hora = String(r.hora || '').match(/^(\d{1,2}):(\d{2})/);
+        let desc = String(r.descricao || r.estabelecimento || (r.tipo === 'income' ? r.pagador : r.recebedor) || '')
+            .replace(/\b(ltda|eireli|me|epp|s\/?a)\b\.?/gi, '').replace(/\s{2,}/g, ' ').trim();
+        if (desc && desc === desc.toUpperCase()) desc = desc.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+        if (r.observacao) notes.push(String(r.observacao).slice(0, 120));
+
         return {
             valor: Math.round(valor * 100) / 100,
             data: date || today,
             dataConfidence: date ? 'alta' : 'baixa',
-            time: /^\d{2}:\d{2}$/.test(r.hora || '') ? r.hora : null,
+            time: hora ? `${pad(hora[1])}:${hora[2]}` : null,
             type: r.tipo === 'income' ? 'income' : 'expense',
             category: cleanCat(r.categoria),
-            description: String(r.descricao || '').slice(0, 80),
-            confianca_extracao: ['alta', 'media', 'baixa'].includes(r.confianca) ? r.confianca : 'media'
+            description: desc.slice(0, 80),
+            confianca_extracao: conf,
+            docType: r.tipo_documento || '',
+            payer: r.pagador || '', payee: r.recebedor || '', bank: r.banco || '',
+            method: r.forma_pagamento || '', installments: Number(r.parcelas) > 1 ? Number(r.parcelas) : 0,
+            notes,
+            viaAI: true
         };
     };
 

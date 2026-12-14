@@ -2289,6 +2289,27 @@
             return Boolean(extracted.valor || extracted.data);
         }
 
+        // Cópia nítida só para a IA ler (o anexo guardado continua pequeno).
+        // Mantém a resolução original até 2600 px no lado maior, em cor e JPEG de alta qualidade.
+        async function makeReceiptAiImage(bitmap) {
+            const scale = Math.min(1, 2600 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            try {
+                let blob = await canvasToJpegBlob(canvas, 0.9);
+                if (blob.size > 4.5 * 1024 * 1024) blob = await canvasToJpegBlob(canvas, 0.78);
+                return blob;
+            } finally {
+                canvas.width = 0; canvas.height = 0;
+            }
+        }
+
         async function prepareReceiptForOcr(file) {
             if (file.type === 'application/pdf') {
                 await ensurePdfLib();
@@ -2343,8 +2364,9 @@
             }
             try {
                 const { blob } = await compressImageForStorage(bitmap, bitmap.width, bitmap.height, 1200);
+                const aiBlob = await makeReceiptAiImage(bitmap);
                 const ocrCanvas = preprocessReceiptCanvas(bitmap, bitmap.width, bitmap.height);
-                return { blob, canvases: [ocrCanvas] };
+                return { blob, aiBlob, canvases: [ocrCanvas] };
             } finally {
                 bitmap.close();
             }
@@ -2701,8 +2723,12 @@
                 messages.push(`Horário identificado: ${receipt.time}.`);
             }
             if (receipt.description) {
-                messages.push(`Favorecido sugerido: "${receipt.description}".`);
+                messages.push(`${receipt.type === 'income' ? 'Recebido de' : 'Pago a'}: "${receipt.description}".`);
             }
+            const DOC_NAMES = { pix: 'Pix', transferencia: 'Transferência', boleto: 'Boleto', cupom_fiscal: 'Cupom fiscal', nota_fiscal: 'Nota fiscal', cartao: 'Cartão', fatura: 'Fatura', recibo: 'Recibo' };
+            const extra = [DOC_NAMES[receipt.docType], receipt.bank, receipt.method, receipt.installments ? `${receipt.installments}x` : ''].filter(Boolean);
+            if (extra.length) messages.push(`(${extra.join(' · ')})`);
+            if (receipt.notes && receipt.notes.length) messages.push(`Atenção: ${receipt.notes.join('; ')}.`);
             if (receipt.category) {
                 messages.push('Categoria pré-selecionada automaticamente.');
             } else {
@@ -2784,7 +2810,7 @@
                 if (typeof vaAIReceipt === 'function' && navigator.onLine && currentUser) {
                     setReceiptOcrProgress(30, 'Lendo com IA…');
                     try {
-                        const aiReceipt = await vaAIReceipt(selectedReceiptBlob, prepared.rawText);
+                        const aiReceipt = await vaAIReceipt(prepared.aiBlob || selectedReceiptBlob, prepared.rawText);
                         if (aiReceipt) {
                             fillReceiptReview(aiReceipt);
                             setReceiptOcrProgress(100, 'Leitura concluída. Confira os campos.');
