@@ -786,11 +786,80 @@ REGRAS
                 await d.ref.delete();
             }
             if (manual) showNotification('Backup salvo na sua conta Google', 'success');
+            if (driveOn) await driveUpload(json, id, manual);
         } catch (e) {
             console.warn('Backup automático falhou:', e);
             if (manual) showNotification('Não foi possível fazer o backup: ' + (e.message || e), 'error');
         } finally { running = false; renderCard(); }
     }
+
+    /* ---------- Cópia no Google Drive (pasta "Vou anotar - Backups") ---------- */
+    let driveOn = localStorage.getItem('vaDriveOn') === '1';
+    let driveToken = null, driveExp = 0;
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const lastDrive = () => localStorage.getItem('vaDriveLast') || '';
+
+    // Pede o acesso ao Drive (precisa de toque do usuário: abre a janela do Google).
+    async function driveAuth() {
+        const p = new firebase.auth.GoogleAuthProvider();
+        p.addScope(DRIVE_SCOPE);
+        p.setCustomParameters({ login_hint: (auth.currentUser && auth.currentUser.email) || '' });
+        const r = await auth.currentUser.reauthenticateWithPopup(p);
+        driveToken = r.credential && r.credential.accessToken;
+        if (!driveToken) throw new Error('o Google não liberou o acesso ao Drive');
+        driveExp = Date.now() + 50 * 60 * 1000;
+        return driveToken;
+    }
+    async function dfetch(url, opt) {
+        const r = await fetch(url, { ...(opt || {}), headers: { Authorization: 'Bearer ' + driveToken, ...((opt && opt.headers) || {}) } });
+        if (!r.ok) throw new Error('Drive ' + r.status + ': ' + (await r.text()).slice(0, 160));
+        return r.json();
+    }
+    async function driveFolder() {
+        const q = encodeURIComponent("name='Vou anotar - Backups' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+        const l = await dfetch('https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + q);
+        if (l.files && l.files.length) return l.files[0].id;
+        const f = await dfetch('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Vou anotar - Backups', mimeType: 'application/vnd.google-apps.folder' }) });
+        return f.id;
+    }
+    async function driveUpload(json, id, interactive) {
+        try {
+            if (!driveToken || Date.now() > driveExp) {
+                if (!interactive) { renderCard(); return false; }   // sem toque não dá para abrir a janela do Google
+                await driveAuth();
+            }
+            const folder = await driveFolder();
+            const name = 'vou-anotar-backup-' + id + '.json';
+            const q = encodeURIComponent("name='" + name + "' and '" + folder + "' in parents and trashed=false");
+            const ex = await dfetch('https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + q);
+            const boundary = 'va' + Date.now();
+            const meta = ex.files && ex.files.length ? {} : { name, parents: [folder], mimeType: 'application/json' };
+            const body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+                '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + json + '\r\n--' + boundary + '--';
+            const url = ex.files && ex.files.length
+                ? 'https://www.googleapis.com/upload/drive/v3/files/' + ex.files[0].id + '?uploadType=multipart'
+                : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+            await dfetch(url, { method: ex.files && ex.files.length ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body });
+            // mantém só os 30 mais novos no Drive
+            const all = await dfetch('https://www.googleapis.com/drive/v3/files?orderBy=name desc&pageSize=100&fields=files(id,name)&q=' + encodeURIComponent("'" + folder + "' in parents and trashed=false"));
+            for (const f of (all.files || []).slice(KEEP)) await fetch('https://www.googleapis.com/drive/v3/files/' + f.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + driveToken } });
+            localStorage.setItem('vaDriveLast', new Date().toISOString());
+            if (interactive) showNotification('Cópia salva no seu Google Drive', 'success');
+            return true;
+        } catch (e) {
+            console.warn('Drive:', e);
+            if (interactive) showNotification('Não foi possível salvar no Drive: ' + (e.message || e), 'error');
+            return false;
+        } finally { renderCard(); }
+    }
+    // Num toque: abre a janela do Google primeiro (se precisar) e depois faz o backup.
+    async function backupNowFromTap() {
+        if (driveOn && (!driveToken || Date.now() > driveExp)) {
+            try { await driveAuth(); } catch (e) { showNotification('Drive não conectado: ' + (e.message || e), 'error'); }
+        }
+        return runBackup(true);
+    }
+    const drivePending = () => driveOn && (!lastDrive() || Date.now() - new Date(lastDrive()).getTime() > 20 * 3600 * 1000);
 
     async function listBackups() {
         const user = auth.currentUser; if (!user) return [];
@@ -837,6 +906,7 @@ REGRAS
             const last = (await listBackups())[0];
             lastInfo = last || null; renderCard();
             if (!last || Date.now() - new Date(last.createdAt).getTime() > 20 * 3600 * 1000) runBackup(false);
+            else updateDriveBar();
         } catch (e) { console.warn('Backup automático:', e); }
     }
 
@@ -850,7 +920,11 @@ REGRAS
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:10px;">
                 <input type="checkbox" id="vaBkToggle" style="width:20px;height:20px;"> <strong>Fazer backup automático todo dia</strong>
             </label>
-            <div id="vaBkStatus" style="font-size:.9rem;margin-bottom:10px;"></div>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:10px;">
+                <input type="checkbox" id="vaDrToggle" style="width:20px;height:20px;"> <strong>Guardar também uma cópia no meu Google Drive</strong>
+            </label>
+            <div id="vaBkStatus" style="font-size:.9rem;margin-bottom:4px;"></div>
+            <div id="vaDrStatus" style="font-size:.9rem;margin-bottom:10px;"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary" id="vaBkNow">Fazer backup agora</button>
                 <button type="button" class="btn btn-secondary" id="vaBkList">Ver backups / restaurar</button>
@@ -859,7 +933,19 @@ REGRAS
         const first = $('backup').querySelector('.card');
         $('backup').insertBefore(card, first);
         $('vaBkToggle').addEventListener('change', e => setEnabled(e.target.checked));
-        $('vaBkNow').addEventListener('click', () => runBackup(true));
+        $('vaBkNow').addEventListener('click', backupNowFromTap);
+        $('vaDrToggle').addEventListener('change', async e => {
+            if (!e.target.checked) { driveOn = false; localStorage.setItem('vaDriveOn', '0'); renderCard(); return; }
+            try {
+                await driveAuth();
+                driveOn = true; localStorage.setItem('vaDriveOn', '1');
+                await runBackup(true);
+            } catch (err) {
+                e.target.checked = false;
+                showNotification('Drive não conectado: ' + (err.message || err), 'error');
+            }
+            renderCard();
+        });
         $('vaBkList').addEventListener('click', async () => {
             const box = $('vaBkItems'); box.textContent = 'Carregando...';
             try {
@@ -890,6 +976,31 @@ REGRAS
         $('vaBkStatus').textContent = running ? 'Fazendo backup...'
             : lastInfo ? 'Último backup: ' + fmt(lastInfo.createdAt)
             : (u ? 'Ainda sem backup.' : 'Entre com sua conta Google para ativar.');
+        $('vaDrToggle').checked = driveOn;
+        const ds = $('vaDrStatus');
+        ds.textContent = !driveOn ? '' : (lastDrive() ? 'Última cópia no Drive: ' + fmt(lastDrive()) : 'Ainda sem cópia no Drive.');
+        updateDriveBar();
+    }
+
+    // Faixa discreta quando a cópia do Drive do dia está pendente (o Google exige um toque para liberar).
+    function updateDriveBar() {
+        let bar = $('vaDriveBar');
+        const show = auth.currentUser && drivePending() && !running;
+        if (!show) { if (bar) bar.remove(); return; }
+        if (bar) return;
+        bar = document.createElement('div');
+        bar.id = 'vaDriveBar';
+        bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9000;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#312e81;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:.9rem;max-width:520px;margin:0 auto;';
+        bar.innerHTML = '<span>Cópia de hoje no Google Drive pendente</span>';
+        const go = document.createElement('button');
+        go.type = 'button'; go.className = 'btn btn-primary'; go.textContent = 'Enviar';
+        go.addEventListener('click', () => { bar.remove(); backupNowFromTap(); });
+        const x = document.createElement('button');
+        x.type = 'button'; x.textContent = '✕'; x.style.cssText = 'background:none;border:0;color:#fff;font-size:1rem;cursor:pointer;';
+        x.addEventListener('click', () => bar.remove());
+        const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:6px;align-items:center;';
+        w.append(go, x); bar.appendChild(w);
+        document.body.appendChild(bar);
     }
 
     function init() {
