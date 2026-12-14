@@ -24,8 +24,9 @@
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261214_1">
-    <link rel="stylesheet" href="./css/features.css?v=20261214_1">
+    <link rel="stylesheet" href="./css/styles.css?v=20261214_2">
+    <link rel="stylesheet" href="./css/features.css?v=20261214_2">
+    <link rel="stylesheet" href="./css/desktop.css?v=20261214_2">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -36,16 +37,16 @@
 #dashboard .dx {
     --x-text: #F8FAFC;
     --x-muted: rgba(203, 213, 225, 0.68);
-    --x-surface: #121A2A;
+    --x-surface: #1A1D24;
     --x-surface-2: rgba(255, 255, 255, 0.05);
     --x-line: rgba(255, 255, 255, 0.08);
-    --x-pos: #34D399;
+    --x-pos: #4ADE80;
     --x-neg: #F87171;
     --x-warn: #FBBF24;
-    --x-brand: #10B981;
-    --x-brand-soft: rgba(16, 185, 129, 0.15);
+    --x-brand: #6366F1;
+    --x-brand-soft: rgba(99, 102, 241, 0.15);
     --x-track: rgba(255, 255, 255, 0.1);
-    --x-hero: linear-gradient(145deg, #0F3D33 0%, #12263F 100%);
+    --x-hero: linear-gradient(145deg, #2A2B5E 0%, #1A1D24 100%);
     --x-hero-text: #F8FAFC;
     --x-hero-muted: rgba(226, 232, 240, 0.72);
     --x-hero-chip: rgba(255, 255, 255, 0.09);
@@ -72,9 +73,9 @@ body.light #dashboard .dx {
     --x-pos: #059669;
     --x-neg: #DC2626;
     --x-warn: #D97706;
-    --x-brand-soft: rgba(16, 185, 129, 0.12);
+    --x-brand-soft: rgba(99, 102, 241, 0.12);
     --x-track: rgba(15, 23, 42, 0.08);
-    --x-hero: linear-gradient(145deg, #059669 0%, #0E7490 100%);
+    --x-hero: linear-gradient(145deg, #4F46E5 0%, #3730A3 100%);
 }
 
 #dashboard .dx *,
@@ -334,7 +335,7 @@ body.light #dashboard .dx {
 }
 
 #dashboard .dx-action-ico.a1 { background: var(--x-brand); color: #fff; font-size: 1.6rem; padding-bottom: 2px; }
-#dashboard .dx-action-ico.a2 { background: #0d3832; border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; border-radius: 14px; }
+#dashboard .dx-action-ico.a2 { background: #23244a; border: 1px solid rgba(99, 102, 241, 0.4); color: #6366F1; border-radius: 14px; }
 #dashboard .dx-action-ico svg { width: 22px; height: 22px; }
 #dashboard .dx-action-ico.a3 { background: #172a50; border: 1px solid rgba(59, 130, 246, 0.4); color: #3b82f6; border-radius: 14px; }
 
@@ -668,7 +669,7 @@ body.light #dashboard .dx {
         0 14px 40px rgba(0, 0, 0, 0.55),
         0 2px 10px rgba(0, 0, 0, 0.3),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
-        inset 0 -1px 2px rgba(16, 185, 129, 0.12);
+        inset 0 -1px 2px rgba(99, 102, 241, 0.12);
     max-width: 680px;
     margin: 0 auto;
     display: grid;
@@ -690,7 +691,7 @@ body.light .apple-tab-bar.apple-liquid-glass-bar {
         0 12px 34px rgba(15, 23, 42, 0.12),
         0 2px 8px rgba(15, 23, 42, 0.05),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-        inset 0 -1px 2px rgba(16, 185, 129, 0.14);
+        inset 0 -1px 2px rgba(99, 102, 241, 0.14);
 }
 
 .apple-liquid-glass-bar .apple-tab-item {
@@ -748,14 +749,14 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
     border-radius: 50%;
     background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%),
-        linear-gradient(145deg, rgba(48, 209, 88, 0.26) 0%, rgba(16, 185, 129, 0.14) 100%);
+        linear-gradient(145deg, rgba(99, 102, 241, 0.26) 0%, rgba(99, 102, 241, 0.14) 100%);
     backdrop-filter: blur(16px) saturate(200%);
     -webkit-backdrop-filter: blur(16px) saturate(200%);
     border: 1px solid rgba(255, 255, 255, 0.34);
     box-shadow:
         inset 0 1.5px 2px rgba(255, 255, 255, 0.65),
-        inset 0 -2px 5px rgba(48, 209, 88, 0.28),
-        0 6px 20px rgba(48, 209, 88, 0.28),
+        inset 0 -2px 5px rgba(99, 102, 241, 0.28),
+        0 6px 20px rgba(99, 102, 241, 0.28),
         0 2px 8px rgba(0, 0, 0, 0.35);
     transform-origin: center center;
     transition: border-radius 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
@@ -779,12 +780,12 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
 body.light .apple-liquid-droplet-core {
     background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.65) 55%, transparent 100%),
-        linear-gradient(145deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.15) 100%);
-    border: 1px solid rgba(16, 185, 129, 0.38);
+        linear-gradient(145deg, rgba(99, 102, 241, 0.25) 0%, rgba(79, 70, 229, 0.15) 100%);
+    border: 1px solid rgba(99, 102, 241, 0.38);
     box-shadow:
         inset 0 1.5px 2px rgba(255, 255, 255, 0.98),
-        inset 0 -2px 4px rgba(16, 185, 129, 0.22),
-        0 6px 18px rgba(16, 185, 129, 0.22),
+        inset 0 -2px 4px rgba(99, 102, 241, 0.22),
+        0 6px 18px rgba(99, 102, 241, 0.22),
         0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
@@ -797,7 +798,7 @@ body.light .apple-liquid-droplet-core {
 .apple-liquid-glass-bar .apple-tab-item-center .apple-tab-center-icon {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: linear-gradient(135deg, #30D158, #059669) !important;
+    background: linear-gradient(135deg, #6366F1, #4F46E5) !important;
 }
 
 .apple-liquid-droplet.glide-right .apple-liquid-droplet-core {
@@ -823,11 +824,11 @@ body.light .apple-liquid-droplet-core {
 }
 
 .apple-tab-item.active {
-    color: #34D399 !important;
+    color: #818CF8 !important;
 }
 
 body.light .apple-tab-item.active {
-    color: #059669 !important;
+    color: #4F46E5 !important;
 }
 
 .apple-tab-item .apple-tab-icon {
@@ -931,20 +932,20 @@ body.light .apple-tab-item.active {
         width: 38px !important;
         height: 38px !important;
         border-radius: 13px !important;
-        background: rgba(16, 185, 129, 0.2) !important;
+        background: rgba(99, 102, 241, 0.2) !important;
         backdrop-filter: blur(14px) !important;
         -webkit-backdrop-filter: blur(14px) !important;
-        border: 1px solid rgba(16, 185, 129, 0.38) !important;
-        color: #34D399 !important;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        border: 1px solid rgba(99, 102, 241, 0.38) !important;
+        color: #818CF8 !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(99, 102, 241, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
         opacity: 0.92;
         transition: transform 0.18s ease, opacity 0.18s ease, background 0.18s ease !important;
     }
     body.light .floating-receipt-btn {
-        background: rgba(16, 185, 129, 0.15) !important;
-        border: 1px solid rgba(16, 185, 129, 0.3) !important;
-        color: #059669 !important;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+        background: rgba(99, 102, 241, 0.15) !important;
+        border: 1px solid rgba(99, 102, 241, 0.3) !important;
+        color: #4F46E5 !important;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
     }
     .floating-receipt-btn:active {
         transform: scale(0.92) !important;
@@ -1034,7 +1035,7 @@ body.light .apple-tab-item.active {
                     <!-- Growth Trend Path -->
                     <path d="M6 18.5l4.5-4 4 3 6.5-6.5" stroke="url(#appleHdrEmerald)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
                     <!-- Trend Arrow -->
-                    <path d="M17.5 11h3.5v3.5" stroke="#30D158" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M17.5 11h3.5v3.5" stroke="#6366F1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
                     <!-- Gold Smart Nodes -->
                     <circle cx="6" cy="18.5" r="1.8" fill="url(#appleHdrGold)" />
                     <circle cx="20.5" cy="19" r="2.2" fill="url(#appleHdrGold)" />
@@ -1225,7 +1226,7 @@ body.light .apple-tab-item.active {
                 </svg>
                 <span data-i18n="menuContact">Contato</span>
             </button>
-            <button class="menu-item" onclick="optimizeAppMemoryAndCache(true); closeMenu();" style="color: #30D158;">
+            <button class="menu-item" onclick="optimizeAppMemoryAndCache(true); closeMenu();">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="rgba(48,209,88,0.18)"></polygon>
                 </svg>
@@ -1400,11 +1401,11 @@ body.light .apple-tab-item.active {
                     <div class="new-tx-fields-row">
                         <div class="new-tx-field">
                             <div class="form-row-label" data-i18n="category">CATEGORIA</div>
-                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon">📋</span></div><select id="transactionCategory" class="form-select" required style="flex:1;"><option value="" data-i18n="selectCategory">Selecione uma categoria</option><option value="alimentacao">&#127869; Alimentacao</option><option value="mercado">&#128722; Mercado</option><option value="combustivel">&#9981; Combustivel</option><option value="manutencao_veiculo">&#128295; Manutencao Veiculo</option><option value="transporte">&#128663; Transporte</option><option value="moradia">&#127968; Moradia</option><option value="saude">&#127973; Saude</option><option value="educacao">&#128218; Educacao</option><option value="lazer">&#127918; Lazer</option><option value="salario">&#128188; Salario</option><option value="freelance">&#128187; Freelance</option><option value="investimentos">&#128200; Investimentos</option><option value="outros">&#128230; Outros</option></select></div>
+                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span></div><select id="transactionCategory" class="form-select" required style="flex:1;"><option value="" data-i18n="selectCategory">Selecione uma categoria</option><option value="alimentacao">&#127869; Alimentacao</option><option value="mercado">&#128722; Mercado</option><option value="combustivel">&#9981; Combustivel</option><option value="manutencao_veiculo">&#128295; Manutencao Veiculo</option><option value="transporte">&#128663; Transporte</option><option value="moradia">&#127968; Moradia</option><option value="saude">&#127973; Saude</option><option value="educacao">&#128218; Educacao</option><option value="lazer">&#127918; Lazer</option><option value="salario">&#128188; Salario</option><option value="freelance">&#128187; Freelance</option><option value="investimentos">&#128200; Investimentos</option><option value="outros">&#128230; Outros</option></select></div>
                         </div>
                         <div class="new-tx-field">
                             <div class="form-row-label" data-i18n="description">DESCRICAO</div>
-                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon">📝</span></div><input type="text" id="transactionDescription" class="form-input" data-i18n-placeholder="placeholderDescShort" placeholder="Descrição da transação" required style="flex:1;"></div>
+                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div><input type="text" id="transactionDescription" class="form-input" data-i18n-placeholder="placeholderDescShort" placeholder="Descrição da transação" required style="flex:1;"></div>
                         </div>
                     </div>
                     <label class="favorite-row" for="transactionFavorite">
@@ -1420,9 +1421,9 @@ body.light .apple-tab-item.active {
             <div class="card">
                 <h3 class="mb-2" data-i18n="dailyTransactions">Transacoes do Dia Selecionado</h3>
                 <div class="stats-grid mb-2">
-                    <div class="stat-card income"><div class="stat-icon">&#128176;</div><div class="stat-value" id="dailyIncome">R$ 0,00</div><div class="stat-label" data-i18n="gains">Ganhos</div></div>
-                    <div class="stat-card expense"><div class="stat-icon">&#128184;</div><div class="stat-value" id="dailyExpense">R$ 0,00</div><div class="stat-label" data-i18n="spending">Gastos</div></div>
-                    <div class="stat-card balance"><div class="stat-icon">&#128202;</div><div class="stat-value" id="dailyBalance">R$ 0,00</div><div class="stat-label" data-i18n="balance">Saldo</div></div>
+                    <div class="stat-card income"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></div><div class="stat-value" id="dailyIncome">R$ 0,00</div><div class="stat-label" data-i18n="gains">Ganhos</div></div>
+                    <div class="stat-card expense"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg></div><div class="stat-value" id="dailyExpense">R$ 0,00</div><div class="stat-label" data-i18n="spending">Gastos</div></div>
+                    <div class="stat-card balance"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div><div class="stat-value" id="dailyBalance">R$ 0,00</div><div class="stat-label" data-i18n="balance">Saldo</div></div>
                 </div>
                 <div id="dailyTransactionsList"></div>
             </div>
@@ -2286,7 +2287,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="apple-storage-stat-item">
                         <span class="apple-storage-stat-label">Desempenho da Memória</span>
-                        <strong class="apple-storage-stat-value" id="storageHealthStatus" style="color: #30D158;">Excelente</strong>
+                        <strong class="apple-storage-stat-value" id="storageHealthStatus" style="color: #6366F1;">Excelente</strong>
                     </div>
                 </div>
                 <div class="apple-storage-actions">
@@ -3262,9 +3263,9 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261214_1"></script>
-    <script defer src="./js/features.js?v=20261214_1"></script>
-    <script defer src="./js/extras.js?v=20261214_1"></script>
+    <script defer src="./js/app.js?v=20261214_2"></script>
+    <script defer src="./js/features.js?v=20261214_2"></script>
+    <script defer src="./js/extras.js?v=20261214_2"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';

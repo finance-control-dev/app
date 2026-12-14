@@ -17,6 +17,7 @@ ASSET_V=$(grep -o 'js/app.js?v=[0-9A-Za-z_]*' index.html | head -1 | cut -d= -f2
 sed "s/__ASSET_V__/$ASSET_V/g" sw.js | "$BIN/terser" --compress --mangle --ecma 2020 -o dist/sw.js
 "$BIN/lightningcss" --minify css/styles.css -o dist/css/styles.css
 "$BIN/lightningcss" --minify css/features.css -o dist/css/features.css
+"$BIN/lightningcss" --minify css/desktop.css -o dist/css/desktop.css
 "$BIN/html-minifier-terser" --collapse-whitespace --conservative-collapse --remove-comments \
     --minify-css true --minify-js '{"mangle":false,"compress":false}' -o dist/index.html index.html
 

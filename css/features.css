@@ -1,20 +1,20 @@
 /* Vou anotar — estilos dos recursos adicionais (features.js) */
 :root {
-    --va-pos: #34D399;
+    --va-pos: #818CF8;
     --va-neg: #F87171;
     --va-warn: #FBBF24;
-    --va-accent: #10B981;
+    --va-accent: #6366F1;
     --va-surface: rgba(255, 255, 255, 0.05);
     --va-line: rgba(255, 255, 255, 0.08);
     --va-text: #E5E7EB;
     --va-muted: #94A3B8;
 }
 body.light {
-    --va-pos: #059669;
+    --va-pos: #4F46E5;
     --va-neg: #DC2626;
     --va-warn: #B45309;
-    --va-surface: rgba(15, 23, 42, 0.04);
-    --va-line: rgba(15, 23, 42, 0.08);
+    --va-surface: rgba(22, 24, 30, 0.04);
+    --va-line: rgba(22, 24, 30, 0.08);
     --va-text: #0F172A;
     --va-muted: #475569;
 }
@@ -62,8 +62,8 @@ body.light .va-toast { background: #111827; }
     min-height: 44px;
     padding: 0 18px;
     border-radius: 14px;
-    border: 1px solid rgba(16, 185, 129, 0.35);
-    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    background: rgba(99, 102, 241, 0.12);
     color: var(--va-pos);
     font: inherit;
     font-weight: 700;
@@ -174,7 +174,7 @@ body.light .va-toast { background: #111827; }
 .va-chip small { color: var(--va-neg); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
 .va-chip.income small { color: var(--va-pos); }
 .va-chip:active { transform: scale(0.96); }
-.va-suggested { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55) !important; transition: box-shadow 0.3s ease; }
+.va-suggested { box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.55) !important; transition: box-shadow 0.3s ease; }
 
 /* Importação */
 .va-import-card { margin-bottom: 16px; }
@@ -226,7 +226,7 @@ body.light .va-toast { background: #111827; }
 .va-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .va-colors { display: flex; gap: 10px; }
 .va-color { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.va-color.on { border-color: var(--va-text); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35); }
+.va-color.on { border-color: var(--va-text); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35); }
 
 .va-card {
     position: relative;

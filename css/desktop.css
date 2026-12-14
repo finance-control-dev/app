@@ -1,0 +1,120 @@
+/* ==========================================================================
+   Paleta grafite + índigo e layout de computador.
+   Carregado por último: sobrepõe styles.css e features.css.
+   ========================================================================== */
+
+/* --- Cartões de resumo: fundo neutro, só o número colorido --------------- */
+.dark .stat-card.income,
+.dark .stat-card.expense,
+.dark .stat-card.balance,
+.stat-card.income, .stat-card.expense, .stat-card.balance {
+    background: var(--dark-card);
+    border: 1px solid var(--dark-border);
+}
+.light .stat-card.income, .light .stat-card.expense, .light .stat-card.balance {
+    background: #fff;
+    border: 1px solid var(--light-border);
+}
+.stat-card.income .stat-value { color: var(--success-light); }
+.stat-card.expense .stat-value { color: var(--danger-light); }
+.stat-card.balance .stat-value { color: var(--primary-light); }
+.light .stat-card.income .stat-value { color: #15803D; }
+.light .stat-card.expense .stat-value { color: #B91C1C; }
+.light .stat-card.balance .stat-value { color: var(--primary-dark); }
+.stat-card .stat-label { color: var(--dark-text-3); }
+.stat-card .stat-icon { background: rgba(255, 255, 255, 0.05); }
+.stat-card.income .stat-icon { color: var(--success-light); }
+.stat-card.expense .stat-icon { color: var(--danger-light); }
+.stat-card.balance .stat-icon { color: var(--primary-light); }
+.form-icon svg { display: block; color: var(--dark-text-3); }
+
+/* --- Cabeçalho: saldo em destaque ------------------------------------------ */
+#headerBalanceAmount {
+    color: var(--dark-text) !important;
+    font-size: 1.25rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.3px;
+}
+.light #headerBalanceAmount { color: var(--light-text) !important; }
+
+/* ==========================================================================
+   Computador (≥ 1024px)
+   ========================================================================== */
+@media (min-width: 1024px) {
+    :root { --va-side: 248px; }
+
+    /* Menu lateral sempre visível */
+    .side-menu {
+        transform: none !important;
+        width: var(--va-side) !important;
+        box-shadow: none !important;
+        z-index: 600;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    .dark .side-menu { background: #15171C !important; }
+    .menu-overlay, .side-menu .menu-close { display: none !important; }
+    .side-menu .menu-header {
+        background: none;
+        color: inherit;
+        padding: 1.4rem 1.5rem 0.6rem;
+    }
+    .side-menu .menu-header h2 {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        opacity: 0.55;
+    }
+    .side-menu .menu-item { padding: 0.7rem 1.5rem; border-radius: 10px; margin: 2px 10px; width: calc(100% - 20px); }
+    .dark .side-menu .menu-item:hover { background: rgba(255, 255, 255, 0.04); }
+    .side-menu .menu-item.active { background: rgba(99, 102, 241, 0.14); color: var(--primary-light); }
+    .side-menu .menu-item.active::before { display: none; }
+
+    /* Conteúdo ao lado do menu, usando a largura */
+    .header, .main-content { margin-left: var(--va-side); }
+    .header { padding-left: 2rem; padding-right: 2rem; }
+    .main-content {
+        max-width: 1320px;
+        padding: 1.5rem 2rem 2.5rem;
+        margin-right: auto;
+    }
+    @media (min-width: 1700px) {
+        .main-content { margin-left: calc(var(--va-side) + (100vw - var(--va-side) - 1320px) / 2); }
+    }
+    #headerBalanceAmount { font-size: 1.6rem !important; }
+
+    /* Coisas de celular somem no computador */
+    .apple-tab-bar, #appleTabBar,
+    .fab-speed-dial-container, .fab-speed-dial-backdrop,
+    .floating-calc-btn { display: none !important; }
+
+    /* Nova transação: formulário à esquerda, dia à direita */
+    #new-transaction.active {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: start;
+    }
+    #new-transaction > .card { margin: 0 !important; }
+    #new-transaction > .new-transaction-card { position: sticky; top: 92px; }
+    #new-transaction .stats-grid { gap: 0.75rem; }
+    #new-transaction .stat-card { padding: 1rem; }
+    #new-transaction .stat-value { font-size: 1.25rem; }
+}
+
+/* Painel (início) em duas colunas no computador */
+@media (min-width: 1024px) {
+    #dashboard .dx {
+        max-width: none !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-auto-flow: row dense;
+        align-items: start;
+        gap: 20px;
+        padding-bottom: 32px;
+    }
+    #dashboard .dx > .dx-seg { grid-column: 1 / -1; max-width: 420px; }
+    #dashboard .dx > .dx-hero,
+    #dashboard .dx > .dx-actions { grid-column: 1; }
+    #dashboard .dx > .dx-section { margin: 0; }
+}

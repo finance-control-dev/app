@@ -37,6 +37,7 @@ const STATIC_PRECACHE = [
     './index.html',
     `./css/styles.css?v=${ASSET_V}`,
     `./css/features.css?v=${ASSET_V}`,
+    `./css/desktop.css?v=${ASSET_V}`,
     `./js/app.js?v=${ASSET_V}`,
     `./js/features.js?v=${ASSET_V}`,
     `./js/extras.js?v=${ASSET_V}`,
