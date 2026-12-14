@@ -402,34 +402,12 @@
         return freqCache;
     }
 
+    // "Repetir" removido a pedido (só ocupava espaço); fica só a sugestão de categoria.
     function renderQuickChips() {
         const desc = $('transactionDescription');
-        if (!desc) return;
-        let box = $('vaQuickChips');
-        if (!box) {
-            const row = desc.closest('.new-tx-field') || desc.closest('.form-row-styled') || desc.parentElement;
-            row.insertAdjacentHTML('afterend', `<div class="va-chips-wrap" id="vaQuickChipsWrap">
-                <div class="form-row-label">REPETIR</div><div class="va-chips" id="vaQuickChips"></div></div>`);
-            box = $('vaQuickChips');
-            box.addEventListener('click', e => {
-                const b = e.target.closest('[data-tx]');
-                if (!b) return;
-                const t = activeTxs().find(x => x.id === b.dataset.tx);
-                if (!t) return;
-                $('transactionDescription').value = plainText(t.description);
-                $('transactionCategory').value = t.category;
-                $('transactionValue').value = Number(t.value).toFixed(2);
-                if (navigator.vibrate) { try { navigator.vibrate(6); } catch (_) {} }
-                $('transactionValue').focus();
-                $('transactionValue').select && $('transactionValue').select();
-                toast(`Preenchido. Toque em ${t.type === 'income' ? 'Receita' : 'Despesa'} para salvar.`, null, null, 3000);
-            });
-            desc.addEventListener('input', suggestCategory);
-        }
-        const { list } = frequentTemplates();
-        $('vaQuickChipsWrap').hidden = !list.length;
-        box.innerHTML = list.map(t => `<button type="button" class="va-chip ${t.type}" data-tx="${esc(t.id)}">
-            <span>${esc(t.description)}</span><small>${money(t.value)}</small></button>`).join('');
+        if (!desc || desc.dataset.vaSuggest) return;
+        desc.dataset.vaSuggest = '1';
+        desc.addEventListener('input', suggestCategory);
     }
 
     let suggestTimer = null;

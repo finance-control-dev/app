@@ -571,7 +571,7 @@
         @media (min-width: 641px) {
             .new-tx-fields-row {
                 display: grid;
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 gap: 0.75rem;
             }
         }
@@ -579,6 +579,13 @@
         .new-tx-field {
             display: flex;
             flex-direction: column;
+            min-width: 0;
+        }
+
+        .new-tx-field .form-select,
+        .new-tx-field .form-input {
+            min-width: 0;
+            width: 100%;
         }
 
         .form-row-label {
