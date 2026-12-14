@@ -739,3 +739,177 @@ REGRAS
     if (document.readyState === 'complete') setTimeout(init, 10);
     else window.addEventListener('load', () => setTimeout(init, 10));
 })();
+
+/* ====================================================================== */
+/* Backup automático na conta Google (fica no Firebase, ligado ao login)  */
+/* ====================================================================== */
+(function () {
+    const KEEP = 30;                 // quantos backups diários guardar
+    const PART = 700 * 1024;         // pedaço máximo por documento (limite do Firestore é 1 MB)
+    const COLS = ['transactions', 'goals', 'contasFixas'];
+    let enabled = true, running = false, lastInfo = null;
+    const $ = id => document.getElementById(id);
+    const bRef = uid => db.collection('users').doc(uid).collection('backups');
+    const fmt = iso => { try { return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch (_) { return iso; } };
+
+    async function snapshot(uid) {
+        const data = {};
+        for (const c of COLS) {
+            const qs = await db.collection(c).where('userId', '==', uid).get({ source: 'server' });
+            data[c] = qs.docs.map(d => ({ id: d.id, ...d.data() }));
+        }
+        const s = await db.collection('userSettings').doc(uid).get({ source: 'server' });
+        data.userSettings = s.exists ? s.data() : null;
+        return data;
+    }
+
+    async function runBackup(manual) {
+        const user = auth.currentUser;
+        if (!user || running) return;
+        running = true; renderCard();
+        try {
+            const data = await snapshot(user.uid);
+            const json = JSON.stringify(data);
+            const parts = [];
+            for (let i = 0; i < json.length; i += PART) parts.push(json.slice(i, i + PART));
+            const id = new Date().toISOString().slice(0, 10);
+            const ref = bRef(user.uid).doc(id);
+            for (let i = 0; i < parts.length; i++) await ref.collection('parts').doc(String(i)).set({ d: parts[i] });
+            const info = { createdAt: new Date().toISOString(), parts: parts.length, counts: Object.fromEntries(COLS.map(c => [c, data[c].length])), size: json.length };
+            await ref.set(info);
+            lastInfo = { id, ...info };
+            // apaga os mais antigos
+            const all = await bRef(user.uid).orderBy('createdAt', 'desc').get();
+            for (const d of all.docs.slice(KEEP)) {
+                const ps = await d.ref.collection('parts').get();
+                for (const p of ps.docs) await p.ref.delete();
+                await d.ref.delete();
+            }
+            if (manual) showNotification('Backup salvo na sua conta Google', 'success');
+        } catch (e) {
+            console.warn('Backup automático falhou:', e);
+            if (manual) showNotification('Não foi possível fazer o backup: ' + (e.message || e), 'error');
+        } finally { running = false; renderCard(); }
+    }
+
+    async function listBackups() {
+        const user = auth.currentUser; if (!user) return [];
+        const qs = await bRef(user.uid).orderBy('createdAt', 'desc').limit(KEEP).get();
+        return qs.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+
+    async function restoreBackup(id) {
+        const user = auth.currentUser; if (!user) return;
+        if (!confirm('Restaurar o backup de ' + id.split('-').reverse().join('/') + '?\n\nOs lançamentos, metas e contas fixas daquele dia voltam como estavam. O que você criou depois continua no app.')) return;
+        try {
+            showNotification('Restaurando...', 'info');
+            const ref = bRef(user.uid).doc(id);
+            const meta = (await ref.get()).data();
+            let json = '';
+            for (let i = 0; i < meta.parts; i++) json += (await ref.collection('parts').doc(String(i)).get()).data().d;
+            const data = JSON.parse(json);
+            let batch = db.batch(), n = 0, total = 0;
+            for (const c of COLS) for (const item of (data[c] || [])) {
+                const { id: docId, ...rest } = item;
+                batch.set(db.collection(c).doc(docId), { ...rest, userId: user.uid });
+                if (++n >= 400) { await batch.commit(); batch = db.batch(); n = 0; }
+                total++;
+            }
+            if (data.userSettings) { batch.set(db.collection('userSettings').doc(user.uid), { ...data.userSettings, userId: user.uid }); n++; }
+            if (n) await batch.commit();
+            showNotification(total + ' itens restaurados', 'success');
+        } catch (e) {
+            console.error(e);
+            showNotification('Erro ao restaurar: ' + (e.message || e), 'error');
+        }
+    }
+
+    async function setEnabled(v) {
+        enabled = v; renderCard();
+        if (auth.currentUser) await db.collection('userSettings').doc(auth.currentUser.uid)
+            .set({ userId: auth.currentUser.uid, autoBackup: v, updatedAt: new Date().toISOString() }, { mergeFields: ['userId', 'autoBackup', 'updatedAt'] });
+        if (v) maybeAuto();
+    }
+
+    async function maybeAuto() {
+        if (!enabled || !auth.currentUser || !navigator.onLine) return;
+        try {
+            const last = (await listBackups())[0];
+            lastInfo = last || null; renderCard();
+            if (!last || Date.now() - new Date(last.createdAt).getTime() > 20 * 3600 * 1000) runBackup(false);
+        } catch (e) { console.warn('Backup automático:', e); }
+    }
+
+    function ensureCard() {
+        if ($('vaAutoBackupCard') || !$('backup')) return;
+        const card = document.createElement('div');
+        card.className = 'card'; card.id = 'vaAutoBackupCard';
+        card.innerHTML = `
+            <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:4px;">Backup automático na sua conta Google</h3>
+            <p style="font-size:.88rem;color:var(--dark-text-3);margin-bottom:12px;">Todo dia o app guarda uma cópia de tudo na sua conta (<span id="vaBkEmail"></span>). Se trocar ou perder o celular, é só entrar com a mesma conta Google. Ficam os últimos ${KEEP} dias.</p>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:10px;">
+                <input type="checkbox" id="vaBkToggle" style="width:20px;height:20px;"> <strong>Fazer backup automático todo dia</strong>
+            </label>
+            <div id="vaBkStatus" style="font-size:.9rem;margin-bottom:10px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="vaBkNow">Fazer backup agora</button>
+                <button type="button" class="btn btn-secondary" id="vaBkList">Ver backups / restaurar</button>
+            </div>
+            <div id="vaBkItems" style="margin-top:10px;"></div>`;
+        const first = $('backup').querySelector('.card');
+        $('backup').insertBefore(card, first);
+        $('vaBkToggle').addEventListener('change', e => setEnabled(e.target.checked));
+        $('vaBkNow').addEventListener('click', () => runBackup(true));
+        $('vaBkList').addEventListener('click', async () => {
+            const box = $('vaBkItems'); box.textContent = 'Carregando...';
+            try {
+                const items = await listBackups();
+                if (!items.length) { box.textContent = 'Nenhum backup ainda.'; return; }
+                box.innerHTML = '';
+                for (const b of items) {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(127,127,127,.2);';
+                    const c = b.counts || {};
+                    row.innerHTML = `<span>${fmt(b.createdAt)} · ${c.transactions || 0} lançamentos</span>`;
+                    const btn = document.createElement('button');
+                    btn.type = 'button'; btn.className = 'btn btn-secondary'; btn.textContent = 'Restaurar';
+                    btn.addEventListener('click', () => restoreBackup(b.id));
+                    row.appendChild(btn); box.appendChild(row);
+                }
+            } catch (e) { box.textContent = 'Erro ao listar: ' + (e.message || e); }
+        });
+        renderCard();
+    }
+
+    function renderCard() {
+        if (!$('vaAutoBackupCard')) return;
+        const u = auth.currentUser;
+        $('vaBkEmail').textContent = u ? (u.email || 'conta Google') : 'faça login';
+        $('vaBkToggle').checked = enabled;
+        $('vaBkNow').disabled = !u || running;
+        $('vaBkStatus').textContent = running ? 'Fazendo backup...'
+            : lastInfo ? 'Último backup: ' + fmt(lastInfo.createdAt)
+            : (u ? 'Ainda sem backup.' : 'Entre com sua conta Google para ativar.');
+    }
+
+    function init() {
+        ensureCard();
+        let lastUid = null;
+        auth.onAuthStateChanged(async user => {
+            const uid = user ? user.uid : null;
+            if (uid === lastUid) return;
+            lastUid = uid; lastInfo = null; enabled = true; renderCard();
+            if (!user) return;
+            try {
+                const s = await db.collection('userSettings').doc(uid).get();
+                if (s.exists && s.data().autoBackup === false) enabled = false;
+            } catch (_) {}
+            renderCard();
+            setTimeout(maybeAuto, 15000);
+        });
+        // app aberto por muito tempo: confere de novo a cada 6 h
+        setInterval(maybeAuto, 6 * 3600 * 1000);
+    }
+    if (document.readyState === 'complete') setTimeout(init, 20);
+    else window.addEventListener('load', () => setTimeout(init, 20));
+})();
