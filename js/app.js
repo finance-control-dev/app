@@ -179,6 +179,13 @@
             if (!user && loginOverlay) loginOverlay.style.display = 'flex';
         });
 
+        // Plugin de login nativo, presente só no app Android do Vou anotar.
+        window.vaNativeAuth = function () {
+            const C = window.Capacitor;
+            if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.isPluginAvailable('FirebaseAuthentication')) return null;
+            return C.Plugins.FirebaseAuthentication || C.registerPlugin('FirebaseAuthentication');
+        };
+
         function loginWithGoogle() {
             console.log("Tentativa de login iniciada...");
             const btn = document.getElementById('googleLoginBtn');
@@ -192,6 +199,21 @@
 
             btn.style.display = 'none';
             loader.style.display = 'block';
+
+            // No app Android (Capacitor) a janela do Google não abre dentro do app: usa o login nativo.
+            const nativeAuth = window.vaNativeAuth && window.vaNativeAuth();
+            if (nativeAuth) {
+                nativeAuth.signInWithGoogle({ skipNativeAuth: true }).then((r) => {
+                    const idToken = r && r.credential && r.credential.idToken;
+                    if (!idToken) throw new Error('o Google não devolveu a credencial');
+                    return auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken, r.credential.accessToken));
+                }).catch((error) => {
+                    console.error('Erro no login nativo:', error);
+                    const msg = String((error && error.message) || error);
+                    if (!/cancel/i.test(msg)) showNotification('Erro ao entrar com Google: ' + msg, 'error');
+                }).finally(() => { loader.style.display = 'none'; btn.style.display = 'flex'; });
+                return;
+            }
 
             // Primeiro tentamos o Popup
             auth.signInWithPopup(googleProvider).then((result) => {
@@ -223,6 +245,7 @@
 
         function logout() {
             if (confirm("Deseja realmente sair?")) {
+                { const n = window.vaNativeAuth && window.vaNativeAuth(); if (n) n.signOut().catch(() => {}); }
                 auth.signOut().then(() => {
                     cleanupFirestoreListeners();
                     transactions = [];

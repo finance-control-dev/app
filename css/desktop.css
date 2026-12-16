@@ -118,3 +118,25 @@
     #dashboard .dx > .dx-actions { grid-column: 1; }
     #dashboard .dx > .dx-section { margin: 0; }
 }
+
+/* --- Barras de rolagem finas, na cor do tema ----------------------------- */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+.light * { scrollbar-color: rgba(0, 0, 0, 0.18) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.28); }
+.light ::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, 0.18); }
+.light ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.32); }
+
+/* --- Perfil no menu lateral (os estilos de styles.css só valem no celular) - */
+@media (min-width: 769px) {
+    .user-profile { padding: 1rem 0.75rem; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--dark-border); margin-bottom: 0.5rem; }
+    .light .user-profile { border-bottom-color: var(--light-border); }
+    .user-avatar-wrapper { flex: none; padding: 2px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-light)); }
+    .user-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--dark-card); }
+    .light .user-avatar { border-color: var(--light-card); }
+    .user-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .user-name { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-email { font-size: 0.75rem; color: var(--dark-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

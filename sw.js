@@ -112,6 +112,8 @@ self.addEventListener('fetch', event => {
     // 3. Documento HTML: abre na hora com a cópia do aparelho e busca a nova em segundo plano
     //    (a próxima abertura já usa a versão nova). Sem cópia, vai à rede.
     //    Links com ?sharedReceipt etc. usam a mesma cópia: a página lê o parâmetro da URL.
+    // Página de download do app: vai sempre à rede e não vira cópia do app.
+    if (url.origin === self.location.origin && /^\/download(\.html)?\/?$/.test(url.pathname)) return;
     if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
         const shellKey = new URL('./index.html', self.registration.scope).href;
         const network = fetch(request, { cache: 'no-store' }).then(async response => {

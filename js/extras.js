@@ -801,6 +801,14 @@ REGRAS
 
     // Pede o acesso ao Drive (precisa de toque do usuário: abre a janela do Google).
     async function driveAuth() {
+        const nat = window.vaNativeAuth && window.vaNativeAuth();
+        if (nat) {   // app Android: pede o Drive pelo login nativo
+            const r = await nat.signInWithGoogle({ skipNativeAuth: true, scopes: [DRIVE_SCOPE] });
+            driveToken = r && r.credential && r.credential.accessToken;
+            if (!driveToken) throw new Error('o Google não liberou o acesso ao Drive');
+            driveExp = Date.now() + 50 * 60 * 1000;
+            return driveToken;
+        }
         const p = new firebase.auth.GoogleAuthProvider();
         p.addScope(DRIVE_SCOPE);
         p.setCustomParameters({ login_hint: (auth.currentUser && auth.currentUser.email) || '' });

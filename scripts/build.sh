@@ -6,6 +6,7 @@ BIN=node_modules/.bin
 [ -x "$BIN/terser" ] || npm install --no-audit --no-fund >/dev/null
 
 rm -rf dist && mkdir -p dist/js dist/css
+cp download.html dist/
 cp -r favicon.png icon.png icon-192.png icon-512.png pix-qr.png manifest.json assets dist/
 
 # JS: sem renomear nomes globais (o HTML chama funções por onclick).

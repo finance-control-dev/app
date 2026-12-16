@@ -60,7 +60,13 @@
         ]
       }
     ],
-    "site": "vouanotar"
+    "site": "vouanotar",
+    "rewrites": [
+      {
+        "source": "/download",
+        "destination": "/download.html"
+      }
+    ]
   },
   "storage": {
     "rules": "storage.rules"

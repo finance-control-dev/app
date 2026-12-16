@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baixar o app – Vou anotar</title>
+<meta name="description" content="Baixe o aplicativo Vou anotar para Android.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="/assets/icons/favicon-48.png">
+<style>
+@font-face { font-family: 'Inter'; font-weight: 300 900; font-display: swap; src: url('/assets/fonts/inter-latin.woff2') format('woff2'); }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: Inter, system-ui, sans-serif; background: #0b0c10; color: #e8e9ee; display: flex; align-items: center; justify-content: center; padding: 24px; }
+main { width: 100%; max-width: 440px; text-align: center; }
+.logo { width: 96px; height: 96px; border-radius: 22px; }
+h1 { font-size: 1.6rem; margin: 16px 0 6px; }
+.sub { color: #9aa0ad; margin: 0 0 24px; }
+.btn { display: inline-flex; align-items: center; gap: 10px; background: #6366f1; color: #fff; text-decoration: none; font-weight: 600; font-size: 1.05rem; padding: 14px 26px; border-radius: 12px; }
+.btn:active { transform: scale(.98); }
+.ver { color: #6b7180; font-size: .85rem; margin-top: 10px; }
+ol { text-align: left; background: #15171d; border: 1px solid #23262f; border-radius: 14px; padding: 18px 18px 18px 38px; margin: 28px 0 0; line-height: 1.6; color: #c9ccd4; }
+#qrbox { display: none; margin-top: 24px; color: #9aa0ad; font-size: .9rem; }
+#qrbox img { background: #fff; padding: 10px; border-radius: 12px; display: block; margin: 0 auto 8px; }
+a.web { color: #a5a8f6; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/icon-192.png" alt="Vou anotar">
+  <h1>Vou anotar para Android</h1>
+  <p class="sub">Suas finanças no celular, com a mesma conta do site.</p>
+  <a class="btn" id="baixar" href="https://api.morganapro.com.br/uploads/vouanotar-app/vou-anotar-1.0-1.apk" download>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 16.4l-4.7-4.7 1.4-1.4 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
+    Baixar o app (Android)
+  </a>
+  <div class="ver">Versão 1.0 · 4,7 MB</div>
+  <ol>
+    <li>Toque em <strong>Baixar o app</strong> e confirme o download.</li>
+    <li>Abra o arquivo baixado (<strong>vou-anotar-1.0-1.apk</strong>).</li>
+    <li>Se o Android pedir, permita <strong>instalar apps desta fonte</strong>.</li>
+    <li>Abra o Vou anotar e toque em <strong>Entrar com Google</strong>.</li>
+  </ol>
+  <div id="qrbox"><img id="qr" width="180" height="180" alt="QR Code">Aponte a câmera do celular para baixar</div>
+  <p class="sub" style="margin-top:24px">Prefere usar no navegador? <a class="web" href="/">Abrir o Vou anotar</a></p>
+</main>
+<script>
+  // No computador, mostra um QR Code desta página para abrir no celular.
+  if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    document.getElementById('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(location.origin + '/download');
+    document.getElementById('qrbox').style.display = 'block';
+  }
+</script>
+</body>
+</html>
