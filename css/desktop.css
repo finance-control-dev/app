@@ -140,3 +140,10 @@
     .user-name { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .user-email { font-size: 0.75rem; color: var(--dark-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Menu lateral: barra de rolagem invisível, aparece só com o mouse em cima */
+@media (min-width: 769px) {
+    .side-menu { scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable; }
+    .side-menu:hover { scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+    .light .side-menu:hover { scrollbar-color: rgba(0, 0, 0, 0.2) transparent; }
+}
