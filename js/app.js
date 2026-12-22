@@ -37,13 +37,44 @@
 
         const auth = firebase.auth();
         const db = firebase.firestore();
-        const storage = firebase.storage();
-        try {
-            storage.setMaxUploadRetryTime(3000);
-            storage.setMaxOperationRetryTime(3000);
-        } catch (storageConfigErr) {
-            console.warn("Aviso ao configurar retry time do Storage:", storageConfigErr);
+        // Offline: mantém os dados no aparelho; lançamentos feitos sem internet sobem quando a conexão volta.
+        db.enablePersistence({ synchronizeTabs: true }).catch(err => {
+            console.warn('Modo offline indisponível neste navegador:', err && err.code);
+        });
+        // Storage (comprovantes) carrega sob demanda: tira ~40 KB de JS da abertura do app.
+        let storagePromise = null;
+        function loadStorage() {
+            if (!storagePromise) {
+                storagePromise = new Promise((resolve, reject) => {
+                    if (firebase.storage) return resolve();
+                    const sc = document.createElement('script');
+                    sc.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js';
+                    sc.onload = resolve;
+                    sc.onerror = () => { storagePromise = null; reject(new Error('Storage indisponível')); };
+                    document.head.appendChild(sc);
+                }).then(() => {
+                    const st = firebase.storage();
+                    try { st.setMaxUploadRetryTime(3000); st.setMaxOperationRetryTime(3000); } catch (_) {}
+                    return st;
+                });
+            }
+            return storagePromise;
         }
+        // Mesma interface usada no app (ref().put/getDownloadURL/listAll/fullPath), resolvida na hora do uso.
+        const storage = {
+            ref(path) {
+                const real = () => loadStorage().then(st => st.ref(path));
+                return {
+                    fullPath: String(path).replace(/^\/+/, ''),
+                    put: (data, meta) => real().then(r => r.put(data, meta)),
+                    getDownloadURL: () => real().then(r => r.getDownloadURL()),
+                    listAll: () => real().then(r => r.listAll()),
+                    delete: () => real().then(r => r.delete())
+                };
+            }
+        };
+        // Pré-carrega quando o aparelho estiver ocioso, para o primeiro comprovante não esperar.
+        (window.requestIdleCallback || (cb => setTimeout(cb, 4000)))(() => loadStorage().catch(() => {}), { timeout: 8000 });
         const googleProvider = new firebase.auth.GoogleAuthProvider();
         googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -61,7 +92,7 @@
 
         let currentUser = null;
         let pendingSharedReceiptFile = null;
-        let transactions = []; let goals = []; let editingTransactionId = null; let editingGoalId = null; let lastSearchResults = []; let financeChartInstance = null; let currentChartType = 'donut';
+        let transactions = []; let goals = []; let editingTransactionId = null; let editingGoalId = null; let lastSearchResults = []; let financeChartInstance = null; let chartUpdateVersion = 0; let currentChartType = 'donut';
         let contasFixas = []; let cfBalance = 0; let cfBalanceSavedAt = null; let editingContaFixaId = null;
         let lastBackupDate = localStorage.getItem('lastBackupDate') || '';
         let currentLang = localStorage.getItem('lang') || 'pt-BR';
@@ -141,12 +172,19 @@
                 const up = document.getElementById('userProfile');
                 if (up) up.style.display = 'none';
 
-                if (splashScreen && splashScreen.classList.contains('hidden')) {
-                    if (loginOverlay) loginOverlay.style.display = 'flex';
-                }
                 updateAllViews();
             }
+
+            if (splashScreen) splashScreen.classList.add('hidden');
+            if (!user && loginOverlay) loginOverlay.style.display = 'flex';
         });
+
+        // Plugin de login nativo, presente só no app Android do Vou anotar.
+        window.vaNativeAuth = function () {
+            const C = window.Capacitor;
+            if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.isPluginAvailable('FirebaseAuthentication')) return null;
+            return C.Plugins.FirebaseAuthentication || C.registerPlugin('FirebaseAuthentication');
+        };
 
         function loginWithGoogle() {
             console.log("Tentativa de login iniciada...");
@@ -161,6 +199,21 @@
 
             btn.style.display = 'none';
             loader.style.display = 'block';
+
+            // No app Android (Capacitor) a janela do Google não abre dentro do app: usa o login nativo.
+            const nativeAuth = window.vaNativeAuth && window.vaNativeAuth();
+            if (nativeAuth) {
+                nativeAuth.signInWithGoogle({ skipNativeAuth: true }).then((r) => {
+                    const idToken = r && r.credential && r.credential.idToken;
+                    if (!idToken) throw new Error('o Google não devolveu a credencial');
+                    return auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken, r.credential.accessToken));
+                }).catch((error) => {
+                    console.error('Erro no login nativo:', error);
+                    const msg = String((error && error.message) || error);
+                    if (!/cancel/i.test(msg)) showNotification('Erro ao entrar com Google: ' + msg, 'error');
+                }).finally(() => { loader.style.display = 'none'; btn.style.display = 'flex'; });
+                return;
+            }
 
             // Primeiro tentamos o Popup
             auth.signInWithPopup(googleProvider).then((result) => {
@@ -179,7 +232,7 @@
 
                 let errorMsg = "Erro ao entrar com Google";
                 if (error.code === 'auth/unauthorized-domain') {
-                    errorMsg = "Domínio não autorizado. Adicione 'localhost' no Firebase Console.";
+                    errorMsg = "Este endereço não está autorizado para login. Avise o administrador.";
                 } else if (error.code === 'auth/popup-closed-by-user') {
                     errorMsg = "Janela de login fechada pelo usuário";
                 }
@@ -192,6 +245,7 @@
 
         function logout() {
             if (confirm("Deseja realmente sair?")) {
+                { const n = window.vaNativeAuth && window.vaNativeAuth(); if (n) n.signOut().catch(() => {}); }
                 auth.signOut().then(() => {
                     cleanupFirestoreListeners();
                     transactions = [];
@@ -235,7 +289,7 @@
                         ...doc.data()
                     }));
                     updateAllViews();
-                    performSearch(); // Atualiza busca se estiver ativa
+                    if (document.getElementById('search')?.classList.contains('active')) performSearch();
                 }, error => {
                     console.error("Erro no listener de transações:", error);
                     showNotification("Erro de conexão com o banco de dados", "error");
@@ -308,7 +362,7 @@
 
         const i18n = {
             'pt-BR': {
-                logout: 'Sair', pageTitle: 'Controle Financeiro Aprimorado', appTitle: 'Finan\u00E7as', saveTransaction: 'Salvar Transa\u00E7\u00E3o', placeholderDescShort: 'Descrição da sua transação', menuNewTransaction: 'Nova Transa\u00E7\u00E3o', menuTransactions: 'Transa\u00E7\u00F5es', menuSearch: 'Buscar', menuCharts: 'Gr\u00E1fico', menuSummaries: 'Resumos', menuGoals: 'Metas', menuTrash: 'Lixeira', menuBackup: 'Backup', menuFixedAccounts: 'Contas Fixas', menuAbout: 'Sobre', menuContact: 'Contato', menu: 'Menu', allTransactions: 'Todas as Transa\u00E7\u00F5es', searchTransactions: 'Buscar Transa\u00E7\u00F5es', searchByName: 'Buscar por nome/descri\u00E7\u00E3o', category: 'Categoria', type: 'Tipo', monthYear: 'M\u00EAs/Ano', allCategories: 'Todas as categorias', allTypes: 'Todos os tipos', income: 'Receita', expense: 'Despesa', favorites: 'Favoritas', favoritesOnly: 'Apenas favoritas', search: 'Buscar', clearFilters: 'Limpar Filtros', exportResults: 'Exportar Resultados', searchResults: 'Resultados da Busca', transactionsFound: 'transa\u00E7\u00F5es encontradas', searchIncome: 'Receitas na Busca', searchExpense: 'Despesas na Busca', searchBalance: 'Saldo da Busca', noTransactionsFound: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros aplicados', newTransaction: 'Nova Transa\u00E7\u00E3o', date: 'Data', value: 'Valor (R$)', description: 'Descri\u00E7\u00E3o', selectCategory: 'Selecione uma categoria', placeholderDesc: 'Descreva a transa\u00E7\u00E3o...', favoriteTransaction: 'Favoritar esta transa\u00E7\u00E3o', clear: 'Limpar', clearAll: 'Limpar Tudo', gains: 'Ganhos', spending: 'Gastos', balance: 'Saldo', dailyTransactions: 'Transa\u00E7\u00F5es do Dia Selecionado', chartsTitle: 'Gr\u00E1ficos de Receitas e Despesas', period: 'Per\u00EDodo', month: 'M\u00EAs', week: 'Semana', year: 'Ano', monthSpecific: 'M\u00EAs espec\u00EDfico', weekSpecific: 'Semana espec\u00EDfica', yearSpecific: 'Ano espec\u00EDfico', last3Months: '\u00DAltimos 3 meses', last6Months: '\u00DAltimos 6 meses', customPeriod: 'Personalizado', dateRange: 'Intervalo de Datas', startDate: 'Data Inicial', endDate: 'Data Final', today: 'Hoje', groupBy: 'Agrupar por', view: 'Visualizar', incomeExpense: 'Receitas e Despesas', expenseOnly: 'Apenas Despesas', incomeOnly: 'Apenas Receitas', chartType: 'Tipo de gr\u00E1fico', pie: 'Pizza', bar: 'Barras', line: 'Linhas', dailySummary: 'Resumo Di\u00E1rio', weeklySummary: 'Resumo Semanal', monthlySummary: 'Resumo Mensal', yearlySummary: 'Resumo Anual', selectDay: 'Selecionar Dia', selectWeek: 'Selecionar Semana', selectMonth: 'Selecionar M\u00EAs', selectYear: 'Selecionar Ano', allMonths: 'Todos os meses', financialGoals: 'Metas Financeiras', newGoal: 'Nova Meta', emptyTrash: 'Esvaziar lixeira', trashInfo: 'Transa\u00E7\u00F5es exclu\u00EDdas podem ser restauradas ou removidas permanentemente.', backupExport: 'Backup e Exporta\u00E7\u00E3o', exportJson: 'Exportar JSON', importJson: 'Importar JSON', exportExcel: 'Exportar Excel', manualSync: 'Sincronizar na nuvem',
+                logout: 'Sair', pageTitle: 'Vou anotar', appTitle: 'Finan\u00E7as', saveTransaction: 'Salvar Transa\u00E7\u00E3o', placeholderDescShort: 'Descrição da sua transação', menuNewTransaction: 'Nova Transa\u00E7\u00E3o', menuTransactions: 'Transa\u00E7\u00F5es', menuSearch: 'Buscar', menuCharts: 'Gr\u00E1fico', menuSummaries: 'Resumos', menuGoals: 'Metas', menuTrash: 'Lixeira', menuBackup: 'Backup', menuFixedAccounts: 'Contas Fixas', menuAbout: 'Sobre', menuContact: 'Contato', menu: 'Menu', allTransactions: 'Todas as Transa\u00E7\u00F5es', searchTransactions: 'Buscar Transa\u00E7\u00F5es', searchByName: 'Buscar por nome/descri\u00E7\u00E3o', category: 'Categoria', type: 'Tipo', monthYear: 'M\u00EAs/Ano', allCategories: 'Todas as categorias', allTypes: 'Todos os tipos', income: 'Receita', expense: 'Despesa', favorites: 'Favoritas', favoritesOnly: 'Apenas favoritas', search: 'Buscar', clearFilters: 'Limpar Filtros', exportResults: 'Exportar Resultados', searchResults: 'Resultados da Busca', transactionsFound: 'transa\u00E7\u00F5es encontradas', searchIncome: 'Receitas na Busca', searchExpense: 'Despesas na Busca', searchBalance: 'Saldo da Busca', noTransactionsFound: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros aplicados', newTransaction: 'Nova Transa\u00E7\u00E3o', date: 'Data', value: 'Valor (R$)', description: 'Descri\u00E7\u00E3o', selectCategory: 'Selecione uma categoria', placeholderDesc: 'Descreva a transa\u00E7\u00E3o...', favoriteTransaction: 'Favoritar esta transa\u00E7\u00E3o', clear: 'Limpar', clearAll: 'Limpar Tudo', gains: 'Ganhos', spending: 'Gastos', balance: 'Saldo', dailyTransactions: 'Transa\u00E7\u00F5es do Dia Selecionado', chartsTitle: 'Gr\u00E1ficos de Receitas e Despesas', period: 'Per\u00EDodo', month: 'M\u00EAs', week: 'Semana', year: 'Ano', monthSpecific: 'M\u00EAs espec\u00EDfico', weekSpecific: 'Semana espec\u00EDfica', yearSpecific: 'Ano espec\u00EDfico', last3Months: '\u00DAltimos 3 meses', last6Months: '\u00DAltimos 6 meses', customPeriod: 'Personalizado', dateRange: 'Intervalo de Datas', startDate: 'Data Inicial', endDate: 'Data Final', today: 'Hoje', groupBy: 'Agrupar por', view: 'Visualizar', incomeExpense: 'Receitas e Despesas', expenseOnly: 'Apenas Despesas', incomeOnly: 'Apenas Receitas', chartType: 'Tipo de gr\u00E1fico', pie: 'Pizza', bar: 'Barras', line: 'Linhas', dailySummary: 'Resumo Di\u00E1rio', weeklySummary: 'Resumo Semanal', monthlySummary: 'Resumo Mensal', yearlySummary: 'Resumo Anual', selectDay: 'Selecionar Dia', selectWeek: 'Selecionar Semana', selectMonth: 'Selecionar M\u00EAs', selectYear: 'Selecionar Ano', allMonths: 'Todos os meses', financialGoals: 'Metas Financeiras', newGoal: 'Nova Meta', emptyTrash: 'Esvaziar lixeira', trashInfo: 'Transa\u00E7\u00F5es exclu\u00EDdas podem ser restauradas ou removidas permanentemente.', backupExport: 'Backup e Exporta\u00E7\u00E3o', exportJson: 'Exportar JSON', importJson: 'Importar JSON', exportExcel: 'Exportar Excel', manualSync: 'Sincronizar na nuvem',
                 tabSearch: 'Buscar', tabCharts: 'Gráficos', tabNew: 'Lançar', tabSummaries: 'Resumos', tabMore: 'Mais', chartTypeDonut: 'Rosca', chartTypeBar: 'Barras', chartTypeLine: 'Tendência', chartTypeRadar: 'Radar', chartTypeStacked: 'Empilhado', cleanCacheBtn: 'Limpar Cache & Otimizar',
                 editTransaction: 'Editar Transa\u00E7\u00E3o', save: 'Salvar', cancel: 'Cancelar', addGoal: 'Nova Meta', goalDescription: 'Descri\u00E7\u00E3o da Meta', goalTarget: 'Valor da Meta (R$)', goalCurrent: 'Valor Atual (R$)', saveGoal: 'Salvar Meta', editGoal: 'Editar Meta', exportToExcel: 'Exportar para Excel', allRecords: 'Todos os registros', onlyIncome: 'Apenas ganhos', onlyExpense: 'Apenas gastos', calculator: 'Calculadora', edit: 'Editar', delete: 'Excluir', deletePermanent: 'Excluir permanentemente', moveToTrash: 'Mover esta transa\u00E7\u00E3o para a lixeira?', movedToTrash: 'Transa\u00E7\u00E3o movida para a lixeira.', deletePermanentConfirm: 'Excluir permanentemente? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmpty: 'A lixeira j\u00E1 est\u00E1 vazia.', emptyTrashConfirm: 'Excluir permanentemente as', trashEmptyConfirm: 'transa\u00E7\u00F5es) da lixeira? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmptied: 'Lixeira esvaziada.', noTrash: 'Nenhuma transa\u00E7\u00E3o na lixeira', fillGoalFields: 'Por favor, preencha os campos da meta!', currentNotGreater: 'O valor atual n\u00E3o pode ser maior que a meta!', goalAdded: 'Meta adicionada!', goalEdited: 'Meta editada!', deleteGoalConfirm: 'Tem certeza que deseja excluir esta meta?', goalDeleted: 'Meta exclu\u00EDda!', noGoals: 'Nenhuma meta cadastrada', restore: 'Restaurar', saveError: 'Erro ao salvar dados!', goalPlaceholder: 'Ex: Comprar um carro', noExport: 'Nenhuma transa\u00E7\u00E3o para exportar!', fillAllFields: 'Por favor, preencha todos os campos!', transactionAdded: 'Transa\u00E7\u00E3o adicionada com sucesso!', transactionEdited: 'Transa\u00E7\u00E3o editada!', transactionRestored: 'Transa\u00E7\u00E3o restaurada!', transactionDeletedPerm: 'Transa\u00E7\u00E3o exclu\u00EDda permanentemente.', noTransactionsPeriod: 'Nenhuma transa\u00E7\u00E3o para este per\u00EDodo', noTransactionsDay: 'Nenhuma transa\u00E7\u00E3o para este dia', noTransactionsFilters: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros!', exportSuccess: 'Exportado para Excel com sucesso!', exportError: 'Erro ao exportar para Excel!', importConfirm: 'Importar este arquivo ir\u00E1 substituir todos os dados atuais. Deseja continuar?', importSuccess: 'Dados importados com sucesso!', clearConfirm: '\u26A0\uFE0F ATEN\u00C7\u00C3O: Esta a\u00E7\u00E3o ir\u00E1 apagar TODOS os dados. Deseja continuar?', allDataCleared: 'Todos os dados foram apagados!', backupExported: 'Backup JSON exportado!', backupExportError: 'Erro ao exportar o backup!', loadError: 'Erro ao carregar dados!', fillGoalCorrect: 'Preencha os campos corretamente!', noTransactionsFoundShort: 'Nenhuma transa\u00E7\u00E3o encontrada', viewReceipt: 'Ver comprovante anexado', viewReceiptModalTitle: 'Comprovante Anexado', downloadReceipt: 'Baixar Comprovante', openInNewTab: 'Abrir em Nova Aba', close: 'Fechar', receiptDownloaded: 'Comprovante baixado com sucesso!', receiptLoading: 'Carregando comprovante...', fontSizeTitle: 'Tamanho do Texto', fontSmall: 'Pequeno', fontNormal: 'Padrão', fontMedium: 'Médio', fontLarge: 'Grande'
             }, 'en': {
@@ -349,13 +403,13 @@
                 const btn = document.getElementById('langToggleBtn');
                 if (btn) {
                     if (lang === 'pt-BR') {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/br.png" alt="Bandeira do Brasil" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/br.png" alt="Bandeira do Brasil" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Idioma: Português";
                     } else if (lang === 'es') {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/es.png" alt="Bandera de España" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/es.png" alt="Bandera de España" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Idioma: Español";
                     } else {
-                        btn.innerHTML = '<img src="https://flagcdn.com/w40/us.png" alt="USA Flag" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
+                        btn.innerHTML = '<img src="./assets/flags/us.png" alt="USA Flag" style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">';
                         btn.title = "Language: English";
                     }
                 }
@@ -415,7 +469,7 @@
             } catch (e) { console.error('Error translating category options:', e); }
 
             try {
-                document.title = (i18n[lang] && i18n[lang].pageTitle) ? i18n[lang].pageTitle : 'Controle Financeiro';
+                document.title = (i18n[lang] && i18n[lang].pageTitle) ? i18n[lang].pageTitle : 'Vou anotar';
             } catch (e) {}
 
             try { if (typeof populateYearSelect === 'function') populateYearSelect(); } catch (e) { console.error('populateYearSelect error:', e); }
@@ -500,15 +554,15 @@
             startClock();
             setTimeout(function () {
                 var s = document.getElementById('splashScreen');
-                if (s) {
+                if (s && !s.classList.contains('hidden')) {
                     s.classList.add('hidden');
-                    // After splash, if no user, show login overlay
                     if (!currentUser) {
-                        document.getElementById('loginOverlay').style.display = 'flex';
+                        var loginOverlay = document.getElementById('loginOverlay');
+                        if (loginOverlay) loginOverlay.style.display = 'flex';
                     }
                 }
                 updateClock();
-            }, 1500);
+            }, 1000);
             setCurrentDates();
             if (typeof updateDateDisplayText === 'function') updateDateDisplayText();
             try { if (typeof populateYearSelect === 'function') populateYearSelect(); } catch(e) {}
@@ -533,7 +587,7 @@
             document.body.classList.add('dark');
             localStorage.setItem('theme', 'dark');
             updateThemeButtons();
-            const chart = Chart.getChart("financeChart");
+            const chart = window.Chart?.getChart?.("financeChart");
             if (chart) updateChart();
         }
 
@@ -542,7 +596,7 @@
             document.body.classList.add('light');
             localStorage.setItem('theme', 'light');
             updateThemeButtons();
-            const chart = Chart.getChart("financeChart");
+            const chart = window.Chart?.getChart?.("financeChart");
             if (chart) updateChart();
         }
 
@@ -616,6 +670,7 @@
             const target = document.getElementById(tabName);
             if (target) target.classList.add('active');
             if (el) el.classList.add('active');
+            document.body.dataset.tab = tabName;
             updateAppleTabBarActive(tabName);
             closeMenu();
             if (tabName === 'new-transaction') {
@@ -720,9 +775,7 @@
         function getSearchRangeLabel() { const sSD = document.getElementById('searchStartDate') ? document.getElementById('searchStartDate').value : ''; const sED = document.getElementById('searchEndDate') ? document.getElementById('searchEndDate').value : ''; if (!sSD && !sED) return 'Sem limite'; if (sSD && sED) return `${formatDateForDisplay(sSD)} até ${formatDateForDisplay(sED)}`; if (sSD) return `A partir de ${formatDateForDisplay(sSD)}`; return `Até ${formatDateForDisplay(sED)}`; }
         function updateSearchFilterSummary() { const categoriesSummary = document.getElementById('searchSummaryCategories'); const typeSummary = document.getElementById('searchSummaryType'); const periodSummary = document.getElementById('searchSummaryPeriod'); const rangeSummary = document.getElementById('searchSummaryRange'); const favoriteSummary = document.getElementById('searchSummaryFavorite'); if (categoriesSummary) categoriesSummary.textContent = document.getElementById('searchCategorySummary') ? document.getElementById('searchCategorySummary').textContent : 'Nenhuma selecionada'; if (typeSummary) typeSummary.textContent = getSearchTypeLabel(); if (periodSummary) periodSummary.textContent = getSearchPeriodLabel(); if (rangeSummary) rangeSummary.textContent = getSearchRangeLabel(); if (favoriteSummary) favoriteSummary.textContent = document.getElementById('searchFavorites').checked ? 'Apenas favoritas' : 'Todas'; }
         function updateSearchCategoryUI() { const countEl = document.getElementById('searchCategoryCount'); const clearBtn = document.getElementById('searchCategoryClearBtn'); const summaryEl = document.getElementById('searchCategorySummary'); const n = selectedSearchCategories.size; if (countEl) { countEl.textContent = n; if (n > 0) { countEl.classList.remove('hidden'); } else { countEl.classList.add('hidden'); } } if (clearBtn) { clearBtn.style.display = n > 0 ? 'inline-block' : 'none'; } if (summaryEl) { if (n === 0) { summaryEl.textContent = 'Nenhuma selecionada'; } else if (n === 1) { const cat = Array.from(selectedSearchCategories)[0]; summaryEl.textContent = getCategoryLabel(cat); } else { summaryEl.textContent = `${n} categorias selecionadas`; } } updateCategorySummaryLabels(); updateSearchFilterSummary(); }
-        function performSearch() { const sD = document.getElementById('searchDescription').value.toLowerCase(); const sCats = selectedSearchCategories; const sT = document.getElementById('searchType').value; const sY = document.getElementById('searchYear') ? document.getElementById('searchYear').value : ''; const sF = document.getElementById('searchFavorites').checked; const sMA = Array.from(selectedMonths).map(k => k.split('-')[1]); const sSD = document.getElementById('searchStartDate') ? document.getElementById('searchStartDate').value : ''; const sED = document.getElementById('searchEndDate') ? document.getElementById('searchEndDate').value : ''; let f = getActiveTransactions().filter(tx => { if (sD && !tx.description.toLowerCase().includes(sD)) return false; if (sCats.size > 0 && !sCats.has(tx.category)) return false; if (sT && tx.type !== sT) return false; if (sSD && tx.date < sSD) return false; if (sED && tx.date > sED) return false; if (sMA.length > 0 || sY) { const tY = tx.date.substring(0, 4); const tM = tx.date.substring(5, 7); if (sY && tY !== sY) return false; if (sMA.length > 0 && !sMA.includes(tM)) return false; } if (sF && !tx.favorite) return false; return true; }); f.sort((a, b) => new Date(b.date) - new Date(a.date)); lastSearchResults = f; updateSearchResults(f); updateSearchFilterSummary(); }
 
-        function updateSearchResults(f) { const l = document.getElementById('searchResultsList'); const c = document.getElementById('searchResultCount'); const tc = document.getElementById('searchTotalsCard'); c.textContent = `${f.length} ${t('transactionsFound')}`; if (f.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsFound') + '</div>'; tc.style.display = 'none'; return; } const inc = f.filter(x => x.type === 'income').reduce((s, x) => s + x.value, 0); const exp = f.filter(x => x.type === 'expense').reduce((s, x) => s + x.value, 0); const bal = inc - exp; document.getElementById('searchTotalIncome').textContent = formatCurrency(inc); document.getElementById('searchTotalExpense').textContent = formatCurrency(exp); document.getElementById('searchTotalBalance').textContent = formatCurrency(bal); tc.style.display = 'block'; const bd = {}; f.forEach(x => { if (!bd[x.date]) bd[x.date] = []; bd[x.date].push(x); }); const ds = Object.keys(bd).sort((a, b) => b.localeCompare(a)); l.innerHTML = '<div class="search-results-grouped">' + ds.map(d => `<div class="search-results-date-group"><div class="search-results-date-header">${formatDateForDisplay(d)}</div><div class="search-results-date-list">${bd[d].map(x => renderSearchResultCard(x)).join('')}</div></div>`).join('') + '</div>'; }
 
         function renderSearchResultCard(tx) {
             const fc = tx.favorite ? ' favorite-star favorited' : ' favorite-star';
@@ -749,12 +802,22 @@
                 }).catch(err => console.error("Erro ao favoritar:", err));
             }
         }
-        function clearSearch() { document.getElementById('searchDescription').value = ''; clearSearchCategories(); document.getElementById('searchType').value = ''; clearMonthSelection(); document.getElementById('searchYear').value = ''; document.getElementById('searchFavorites').checked = false; if (document.getElementById('searchStartDate')) document.getElementById('searchStartDate').value = ''; if (document.getElementById('searchEndDate')) document.getElementById('searchEndDate').value = ''; clearQuickDateBtns(); performSearch(); }
         function setQuickDateRange(range) { const today = getTodayInBrasiliaISO(); const startEl = document.getElementById('searchStartDate'); const endEl = document.getElementById('searchEndDate'); if (!startEl || !endEl) return; clearQuickDateBtns(); if (range === 'clear') { startEl.value = ''; endEl.value = ''; performSearch(); return; } const todayDate = new Date(today + 'T12:00:00'); let startDate, endDate; switch(range) { case 'today': startDate = today; endDate = today; break; case 'yesterday': { const yd = new Date(todayDate); yd.setDate(yd.getDate() - 1); startDate = yd.toISOString().split('T')[0]; endDate = startDate; break; } case '7days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 6); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case '15days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 14); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case '30days': { const sd = new Date(todayDate); sd.setDate(sd.getDate() - 29); startDate = sd.toISOString().split('T')[0]; endDate = today; break; } case 'thisMonth': { startDate = today.substring(0, 7) + '-01'; endDate = today; break; } case 'lastMonth': { const lm = new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1); const lmEnd = new Date(todayDate.getFullYear(), todayDate.getMonth(), 0); startDate = lm.toISOString().split('T')[0]; endDate = lmEnd.toISOString().split('T')[0]; break; } } startEl.value = startDate; endEl.value = endDate; const btnId = { 'today': 'qdrToday', 'yesterday': 'qdrYesterday', '7days': 'qdr7', '15days': 'qdr15', '30days': 'qdr30', 'thisMonth': 'qdrThisMonth', 'lastMonth': 'qdrLastMonth' }; const activeBtn = document.getElementById(btnId[range]); if (activeBtn) activeBtn.classList.add('active'); performSearch(); }
         function clearQuickDateBtns() { document.querySelectorAll('.date-range-quick-btn').forEach(b => b.classList.remove('active')); }
         function exportSearchResultsToExcel() { if (lastSearchResults.length === 0) { showNotification(t('noExport'), 'warning'); return; } exportToExcel(lastSearchResults, `busca-financeira-${getTodayInBrasiliaISO()}`); }
 
         function getTodayInBrasiliaISO() { const n = new Date(); const b = new Date(n.getTime() - 3 * 60 * 60 * 1000); return b.toISOString().split('T')[0]; }
+        // Soma dias a uma data 'AAAA-MM-DD' sem depender do fuso do aparelho.
+        function shiftISODate(iso, days) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+        // Segunda e domingo da semana ISO 'AAAA-Www' (o mesmo formato do <input type="week">).
+        function isoWeekRange(weekStr) {
+            const [yr, wn] = String(weekStr).split('-W').map(Number);
+            if (!yr || !wn) return null;
+            const jan4 = new Date(Date.UTC(yr, 0, 4));
+            const mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (wn - 1) * 7);
+            const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
+            return { start: mon.toISOString().slice(0, 10), end: sun.toISOString().slice(0, 10) };
+        }
         function getWeekRangeFromDate(inputDate) { const d = new Date(inputDate + 'T00:00:00Z'); const dow = d.getUTCDay(); const dowISO = dow === 0 ? 7 : dow; const s = new Date(d); s.setUTCDate(d.getUTCDate() - dowISO + 1); const e = new Date(s); e.setUTCDate(s.getUTCDate() + 6); return { start: s.toISOString().split('T')[0], end: e.toISOString().split('T')[0] }; }
 
         let monthPickerCurrentYear = new Date().getFullYear(); let selectedMonths = new Set();
@@ -789,17 +852,6 @@
             wi.value = `${y}-W${String(wn).padStart(2, '0')}`;
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            const map = {
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#039;'
-            };
-            return String(text).replace(/[&<>"']/g, m => map[m]);
-        }
 
         function addTransaction(type) {
             if (!currentUser) {
@@ -852,7 +904,7 @@
                 time: currentTime, // Auto-generated
                 value: parseFloat(v.toFixed(2)), // Ensure proper decimal
                 category: String(c).substring(0, 50), // Limit category length
-                description: escapeHtml(String(desc)).substring(0, 100), // Escape and limit
+                description: plainText(desc).substring(0, 100),
                 favorite: !!f,
                 createdAt: new Date().toISOString(),
                 deleted: false
@@ -1028,7 +1080,7 @@
             if (typeSelect) typeSelect.value = tx.type;
             document.getElementById('editTransactionValue').value = tx.value;
             document.getElementById('editTransactionCategory').value = tx.category;
-            document.getElementById('editTransactionDescription').value = tx.description;
+            document.getElementById('editTransactionDescription').value = plainText(tx.description);
             document.getElementById('editTransactionFavorite').checked = !!tx.favorite;
             setupEditModalReceiptUI(tx);
             showModal('editTransactionModal');
@@ -1302,7 +1354,7 @@
 
             db.collection('goals').add({
                 userId: currentUser.uid,
-                description: escapeHtml(d),
+                description: plainText(d),
                 target: tg,
                 current: c,
                 order: goals.length,
@@ -1316,7 +1368,7 @@
                 showNotification("Erro ao salvar no servidor: " + (error.message || "desconhecido"), "error");
             });
         }
-        function editGoal(id) { const g = goals.find(g => g.id === id); if (!g) return; editingGoalId = id; document.getElementById('editGoalDescription').value = g.description; document.getElementById('editGoalTarget').value = g.target; document.getElementById('editGoalCurrent').value = g.current; showModal('editGoalModal'); }
+        function editGoal(id) { const g = goals.find(g => g.id === id); if (!g) return; editingGoalId = id; document.getElementById('editGoalDescription').value = plainText(g.description); document.getElementById('editGoalTarget').value = g.target; document.getElementById('editGoalCurrent').value = g.current; showModal('editGoalModal'); }
         function saveGoalEdit() {
             const d = document.getElementById('editGoalDescription').value.trim();
             const tg = parseFloat(document.getElementById('editGoalTarget').value);
@@ -1343,7 +1395,7 @@
             }
 
             db.collection('goals').doc(editingGoalId).update({
-                description: escapeHtml(d),
+                description: plainText(d),
                 target: tg,
                 current: c,
                 userId: currentUser.uid
@@ -1378,7 +1430,6 @@
             batch.commit().catch(e => console.error("Erro ao mover:", e));
         }
 
-        function updateTransactionsList() { const l = document.getElementById('transactionsList'); const a = getActiveTransactions(); if (a.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsFoundShort') + '</div>'; return; } const s = [...a].sort((a, b) => new Date(b.date) - new Date(a.date)); l.innerHTML = s.map(tx => renderTransactionItem(tx)).join(''); }
         function updateGoalsList() {
             const l = document.getElementById('goalsList');
             if (!l) return;
@@ -1432,10 +1483,10 @@
 
         function toggleSummary(type) { const c = document.getElementById(type + 'SummaryContent'); if (c && c.previousElementSibling) { const ic = c.previousElementSibling.querySelector('.expand-icon'); c.classList.toggle('expanded'); if (ic) ic.classList.toggle('expanded'); } }
         function updateDailySummary() { const el = document.getElementById('dailySummaryDate'); if (!el || !el.value) return; const daily = getActiveTransactions().filter(t => t.date === el.value); updateSummaryView('dailySummary', daily); }
-        function updateWeeklySummary() { const el = document.getElementById('weeklySummaryDate'); if (!el || !el.value) return; const wi = el.value; const [yr, wn] = wi.split('-W'); if (!yr || !wn || isNaN(parseInt(wn, 10))) return; const fy = new Date(Date.UTC(parseInt(yr, 10), 0, 1)); const ds = (wn - 1) * 7; const sd = new Date(fy.getTime() + ds * 86400000); const dow = sd.getUTCDay(); const diff = sd.getUTCDate() - dow + (dow === 0 ? -6 : 1); const mon = new Date(sd.setUTCDate(diff)); const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6); const ss = mon.toISOString().split('T')[0]; const es = sun.toISOString().split('T')[0]; const weekly = getActiveTransactions().filter(t => t.date >= ss && t.date <= es); updateSummaryView('weeklySummary', weekly); }
+        function updateWeeklySummary() { const el = document.getElementById('weeklySummaryDate'); if (!el || !el.value) return; const wi = el.value; const wr = isoWeekRange(wi); if (!wr) return; const ss = wr.start; const es = wr.end; const weekly = getActiveTransactions().filter(t => t.date >= ss && t.date <= es); updateSummaryView('weeklySummary', weekly); }
         function updateMonthlySummary() { const el = document.getElementById('monthlySummaryDate'); if (!el || !el.value) return; const monthly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('monthlySummary', monthly); }
         function updateYearlySummary() { const el = document.getElementById('yearlySummaryDate'); if (!el || !el.value) return; const yearly = getActiveTransactions().filter(t => t.date.startsWith(el.value)); updateSummaryView('yearlySummary', yearly); }
-        function updateSummaryView(pfx, list) { updateSummaryStats(pfx, list); const l = document.getElementById(pfx + 'Transactions'); if (!l) return; if (list.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsPeriod') + '</div>'; return; } const s = [...list].sort((a, b) => new Date(b.date) - new Date(a.date)); l.innerHTML = s.map(tx => renderTransactionItem(tx)).join(''); }
+        function updateSummaryView(pfx, list) { updateSummaryStats(pfx, list); const l = document.getElementById(pfx + 'Transactions'); if (!l) return; if (list.length === 0) { l.innerHTML = '<div class="empty-state">' + t('noTransactionsPeriod') + '</div>'; return; } const s = [...list].sort((a, b) => b.date.localeCompare(a.date)); renderProgressive(l, s, tx => renderTransactionItem(tx)); }
         function updateSummaryStats(pfx, list) { const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + (t.value || 0), 0); const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + (t.value || 0), 0); const bal = inc - exp; const incEl = document.getElementById(pfx + 'Income'); if (incEl) incEl.textContent = formatCurrency(inc); const expEl = document.getElementById(pfx + 'Expense'); if (expEl) expEl.textContent = formatCurrency(exp); const balEl = document.getElementById(pfx + 'Balance'); if (balEl) balEl.textContent = formatCurrency(bal); const incomeBreakdownEl = document.getElementById(pfx + 'IncomeBreakdown'); if (incomeBreakdownEl) { const incomeTxs = list.filter(t => t.type === 'income'); const breakdown = {}; incomeTxs.forEach(tx => { if (!breakdown[tx.category]) breakdown[tx.category] = 0; breakdown[tx.category] += (tx.value || 0); }); const sortedBreakdown = Object.entries(breakdown).filter(([cat, val]) => val > 0).sort((a, b) => b[1] - a[1]); const breakdownText = sortedBreakdown.map(([cat, val]) => `${(getCategoryLabel(cat) || '').split(' ')[1] || getCategoryLabel(cat)}: ${formatCurrency(val)}`).join(', '); incomeBreakdownEl.textContent = breakdownText; } }
 
         function showExportExcelModal() { document.getElementById('exportExcelForm').reset(); document.getElementById('exportDateGroup').style.display = 'none'; showModal('exportExcelModal'); }
@@ -1582,8 +1633,8 @@
             }
         }
 
-        function formatCurrency(v) { const f = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); return f.replace(/\u00A0/g, ''); }
-        function escapeHtml(text) { if (text == null || typeof text !== 'string') return ''; const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+        const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        function formatCurrency(v) { return BRL_FORMATTER.format(v || 0).replace(/\u00A0/g, ''); }
         function formatDateForDisplay(ds) {
             if (!ds || typeof ds !== 'string') return '';
             const p = ds.split('-');
@@ -1652,7 +1703,7 @@
             if (openTabText) openTabText.textContent = t('openInNewTab');
             if (subtitleEl) {
                 const typeSign = tx.type === 'income' ? '+' : '-';
-                subtitleEl.textContent = `${escapeHtml(tx.description || t('newTransaction'))} • ${typeSign}${formatCurrency(tx.value)} • ${formatDateForDisplay(tx.date)}`;
+                subtitleEl.textContent = `${plainText(tx.description || t('newTransaction'))} • ${typeSign}${formatCurrency(tx.value)} • ${formatDateForDisplay(tx.date)}`;
             }
 
             if (tx.receiptBase64) {
@@ -1785,6 +1836,14 @@
             const val = formatCurrency(tx.value);
             const date = formatDateForDisplay(tx.date);
             const isPdf = currentReceiptViewerIsPdf;
+
+            // No app não há outra aba (abriria por cima do próprio app): entrega ao visualizador do aparelho.
+            if (window.vaNativo && window.vaNativo('VouAnotar')) {
+                const nome = `comprovante_${tx.date}.${isPdf ? 'pdf' : 'jpg'}`;
+                fetch(currentReceiptViewerData).then(r => r.blob()).then(b => window.vaSalvarArquivo(b, nome, true))
+                    .catch(e => { console.error('Abrir comprovante:', e); showNotification('Não foi possível abrir o comprovante', 'error'); });
+                return;
+            }
 
             const w = window.open('');
             if (!w) {
@@ -1949,7 +2008,16 @@
         function showModal(id) { document.getElementById(id).classList.add('active'); }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
         function showNotification(msg, type = 'info') { const n = document.getElementById('notifications'); const el = document.createElement('div'); el.className = `notification ${type}`; el.textContent = msg; n.appendChild(el); setTimeout(() => { el.remove(); }, 1500); }
-        function escapeHtml(text) { if (!text) return ''; const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}; return String(text).replace(/[&<>"']/g, m => map[m]); }
+        // Texto puro: desfaz escapes gravados por versões antigas (até repetidos, ex.: "&amp;amp;").
+        function plainText(text) {
+            if (text == null) return '';
+            let s = String(text), prev;
+            const map = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'" };
+            do { prev = s; s = s.replace(/&(amp|lt|gt|quot|#0?39);/g, m => map[m]); } while (s !== prev);
+            return s;
+        }
+        // Escapa para HTML; o dado é sempre gravado puro, então nunca escapa duas vezes.
+        function escapeHtml(text) { if (!text) return ''; const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}; return plainText(text).replace(/[&<>"']/g, m => map[m]); }
 
         let isSyncingFromRemote = false;
         async function loadDataFromFirebase() {
@@ -2111,7 +2179,8 @@
             getReceiptOcrWorker().catch(error => console.warn('Pré-carregamento do OCR indisponível:', error));
             const input = document.getElementById('receiptUploadInput');
             input.value = '';
-            input.click();
+            if (window.vaEscolherRecibo && matchMedia('(pointer: coarse)').matches) window.vaEscolherRecibo(input);
+            else input.click();
         }
 
         let selectedReceiptBlob = null;
@@ -2181,8 +2250,8 @@
         }
 
         function preprocessReceiptCanvas(source, width, height) {
-            const maxDimension = 1400;
-            const scale = Math.min(1.6, maxDimension / Math.max(width, height));
+            const maxDimension = 1800;
+            const scale = Math.min(1, maxDimension / Math.max(width, height));
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(width * scale));
             canvas.height = Math.max(1, Math.round(height * scale));
@@ -2211,37 +2280,21 @@
             ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
 
             // Compressão direta JPEG ultra-rápida (gera ~45-75 KB instantaneamente em menos de 20ms)
-            let quality = 0.68;
-            let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-            if (blob && blob.size > 160 * 1024) {
-                quality = 0.52;
-                const smaller = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-                if (smaller) blob = smaller;
+            try {
+                let blob = await canvasToJpegBlob(canvas, 0.68);
+                if (blob.size > 160 * 1024) {
+                    blob = await canvasToJpegBlob(canvas, 0.52);
+                }
+                return { blob };
+            } finally {
+                canvas.width = 0;
+                canvas.height = 0;
             }
-
-            return { blob, canvas };
         }
 
-        function createOcrCanvas(cleanCanvas) {
-            // 1300px proporciona resolução nítida para caracteres pequenos e pontuações de datas
-            const maxOcrDim = 1300;
-            const scale = Math.min(1.5, maxOcrDim / Math.max(cleanCanvas.width, cleanCanvas.height));
-            const ocrCanvas = document.createElement('canvas');
-            ocrCanvas.width = Math.max(1, Math.round(cleanCanvas.width * scale));
-            ocrCanvas.height = Math.max(1, Math.round(cleanCanvas.height * scale));
-            const ctx = ocrCanvas.getContext('2d', { alpha: false });
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
-            ctx.drawImage(cleanCanvas, 0, 0, ocrCanvas.width, ocrCanvas.height);
-            optimizeCanvasForOcr(ctx, ocrCanvas.width, ocrCanvas.height);
-            return ocrCanvas;
-        }
-
-        function canvasToJpegBlob(canvas) {
+        function canvasToJpegBlob(canvas, quality = 0.72) {
             return new Promise((resolve, reject) => {
-                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/jpeg', 0.72);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/jpeg', quality);
             });
         }
 
@@ -2254,28 +2307,86 @@
             });
         }
 
+        function buildReceiptPdfText(textContent) {
+            return textContent.items.map(item => {
+                const text = typeof item.str === 'string' ? item.str : '';
+                return `${text}${item.hasEOL ? '\n' : ' '}`;
+            }).join('').replace(/[ \t]+\n/g, '\n').trim();
+        }
+
+        function hasUsefulReceiptPdfText(text) {
+            const compactText = normalizeReceiptText(text).replace(/[^a-z0-9]/g, '');
+            if (compactText.length < 24) return false;
+            const extracted = extractReceiptData(text);
+            return Boolean(extracted.valor || extracted.data);
+        }
+
+        // Cópia nítida só para a IA ler (o anexo guardado continua pequeno).
+        // Mantém a resolução original até 2600 px no lado maior, em cor e JPEG de alta qualidade.
+        async function makeReceiptAiImage(bitmap) {
+            const scale = Math.min(1, 2600 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            try {
+                let blob = await canvasToJpegBlob(canvas, 0.9);
+                if (blob.size > 4.5 * 1024 * 1024) blob = await canvasToJpegBlob(canvas, 0.78);
+                return blob;
+            } finally {
+                canvas.width = 0; canvas.height = 0;
+            }
+        }
+
         async function prepareReceiptForOcr(file) {
             if (file.type === 'application/pdf') {
                 await ensurePdfLib();
                 if (!window.pdfjsLib) throw new Error('O leitor de PDF não foi carregado. Recarregue a página e tente novamente.');
                 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-                if (pdf.numPages > 5) throw new Error('O PDF tem mais de 5 páginas. Envie apenas as páginas do comprovante.');
-                const canvases = [];
-                for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-                    const page = await pdf.getPage(pageNumber);
-                    const initialViewport = page.getViewport({ scale: 1 });
-                    const scale = Math.min(1.8, 1800 / Math.max(initialViewport.width, initialViewport.height));
-                    const viewport = page.getViewport({ scale });
-                    const rendered = document.createElement('canvas');
-                    rendered.width = Math.ceil(viewport.width);
-                    rendered.height = Math.ceil(viewport.height);
-                    await page.render({ canvasContext: rendered.getContext('2d'), viewport }).promise;
-                    canvases.push(preprocessReceiptCanvas(rendered, rendered.width, rendered.height));
-                    rendered.width = 0;
-                    rendered.height = 0;
+                try {
+                    if (pdf.numPages > 5) throw new Error('O PDF tem mais de 5 páginas. Envie apenas as páginas do comprovante.');
+
+                    const textPages = [];
+                    let textExtractionFailed = false;
+                    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                        const page = await pdf.getPage(pageNumber);
+                        try {
+                            textPages.push(buildReceiptPdfText(await page.getTextContent()));
+                        } catch (error) {
+                            console.warn('Não foi possível extrair texto do PDF; usando OCR nas páginas.', error);
+                            textExtractionFailed = true;
+                            break;
+                        }
+                    }
+
+                    const rawText = textPages.filter(Boolean).join('\n');
+                    if (!textExtractionFailed && hasUsefulReceiptPdfText(rawText)) {
+                        return { blob: file, canvases: [], rawText };
+                    }
+
+                    const canvases = [];
+                    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                        const page = await pdf.getPage(pageNumber);
+                        const initialViewport = page.getViewport({ scale: 1 });
+                        const scale = Math.min(1800 / Math.max(initialViewport.width, initialViewport.height), 2.5);
+                        const viewport = page.getViewport({ scale });
+                        const rendered = document.createElement('canvas');
+                        rendered.width = Math.ceil(viewport.width);
+                        rendered.height = Math.ceil(viewport.height);
+                        await page.render({ canvasContext: rendered.getContext('2d'), viewport }).promise;
+                        canvases.push(preprocessReceiptCanvas(rendered, rendered.width, rendered.height));
+                        rendered.width = 0;
+                        rendered.height = 0;
+                    }
+                    return { blob: file, canvases };
+                } finally {
+                    await pdf.destroy();
                 }
-                return { blob: file, canvases };
             }
 
             const bitmap = await createImageBitmap(file);
@@ -2283,10 +2394,14 @@
                 bitmap.close();
                 throw new Error('A imagem tem resolução muito alta. Reduza a imagem e tente novamente.');
             }
-            const { blob, canvas } = await compressImageForStorage(bitmap, bitmap.width, bitmap.height, 1200);
-            bitmap.close();
-            const ocrCanvas = createOcrCanvas(canvas);
-            return { blob, canvases: [ocrCanvas] };
+            try {
+                const { blob } = await compressImageForStorage(bitmap, bitmap.width, bitmap.height, 1200);
+                const aiBlob = await makeReceiptAiImage(bitmap);
+                const ocrCanvas = preprocessReceiptCanvas(bitmap, bitmap.width, bitmap.height);
+                return { blob, aiBlob, canvases: [ocrCanvas] };
+            } finally {
+                bitmap.close();
+            }
         }
 
         let receiptOcrWorkerPromise = null;
@@ -2610,11 +2725,9 @@
             receiptExtractedTime = receipt.time || null;
             document.getElementById('receiptAmount').value = receipt.valor > 0 ? receipt.valor.toFixed(2) : '';
 
-            // Fallback inteligente para a data de hoje caso OCR não localize data no comprovante
-            const effectiveDate = receipt.data || (typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0]);
-            document.getElementById('receiptDate').value = effectiveDate;
+            document.getElementById('receiptDate').value = receipt.data || '';
 
-            document.getElementById('receiptDescription').value = receipt.description || '';
+            document.getElementById('receiptDescription').value = plainText(receipt.description);
             document.getElementById('receiptCategory').value = receipt.category || '';
 
             // Marca o tipo detectado (despesa ou receita)
@@ -2630,8 +2743,10 @@
             const messages = [];
             if (receipt.data && receipt.valor > 0) {
                 messages.push(`Data (${receipt.data}) e valor (R$ ${receipt.valor.toFixed(2)}) reconhecidos com sucesso!`);
+            } else if (!receipt.data && receipt.valor > 0) {
+                messages.push('Valor reconhecido, mas a data não foi identificada; preencha-a manualmente.');
             } else if (!receipt.data) {
-                messages.push('Data sugerida como hoje (confira se coincide com o comprovante).');
+                messages.push('A data não foi identificada; confira o comprovante e preencha-a manualmente.');
             } else if (!receipt.valor) {
                 messages.push('O valor não foi identificado com certeza; informe-o antes de salvar.');
             }
@@ -2640,8 +2755,12 @@
                 messages.push(`Horário identificado: ${receipt.time}.`);
             }
             if (receipt.description) {
-                messages.push(`Favorecido sugerido: "${receipt.description}".`);
+                messages.push(`${receipt.type === 'income' ? 'Recebido de' : 'Pago a'}: "${receipt.description}".`);
             }
+            const DOC_NAMES = { pix: 'Pix', transferencia: 'Transferência', boleto: 'Boleto', cupom_fiscal: 'Cupom fiscal', nota_fiscal: 'Nota fiscal', cartao: 'Cartão', fatura: 'Fatura', recibo: 'Recibo' };
+            const extra = [DOC_NAMES[receipt.docType], receipt.bank, receipt.method, receipt.installments ? `${receipt.installments}x` : ''].filter(Boolean);
+            if (extra.length) messages.push(`(${extra.join(' · ')})`);
+            if (receipt.notes && receipt.notes.length) messages.push(`Atenção: ${receipt.notes.join('; ')}.`);
             if (receipt.category) {
                 messages.push('Categoria pré-selecionada automaticamente.');
             } else {
@@ -2719,8 +2838,33 @@
                 document.getElementById('receiptFileName').textContent = `${file.name} • ${badge}`;
                 setReceiptPreview(selectedReceiptBlob);
 
-                const ocrTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('A leitura automática demorou. Você pode preencher os campos diretamente.')), 9000));
-                const rawText = await Promise.race([recognizeReceiptCanvases(prepared.canvases), ocrTimeout]);
+                // IA (Firebase AI Logic): lê a imagem direto; sem internet ou em erro, segue com o OCR local.
+                if (typeof vaAIReceipt === 'function' && navigator.onLine && currentUser) {
+                    setReceiptOcrProgress(30, 'Lendo com IA…');
+                    try {
+                        const aiReceipt = await vaAIReceipt(prepared.aiBlob || selectedReceiptBlob, prepared.rawText);
+                        if (aiReceipt) {
+                            fillReceiptReview(aiReceipt);
+                            setReceiptOcrProgress(100, 'Leitura concluída. Confira os campos.');
+                            return;
+                        }
+                    } catch (aiErr) {
+                        console.warn('IA indisponível, usando leitura local:', aiErr);
+                    }
+                }
+
+                let rawText = prepared.rawText;
+                if (!rawText) {
+                    let ocrTimeoutId;
+                    const ocrTimeout = new Promise((_, reject) => {
+                        ocrTimeoutId = setTimeout(() => reject(new Error('A leitura automática demorou. Você pode preencher os campos diretamente.')), 30000);
+                    });
+                    try {
+                        rawText = await Promise.race([recognizeReceiptCanvases(prepared.canvases), ocrTimeout]);
+                    } finally {
+                        clearTimeout(ocrTimeoutId);
+                    }
+                }
 
                 if (normalizeReceiptText(rawText).replace(/[^a-z0-9]/g, '').length < 4) {
                     throw new Error('Não foi possível reconhecer texto nítido. Tente outra foto ou preencha os dados manualmente.');
@@ -2846,7 +2990,7 @@
                     time: receiptExtractedTime || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
                     value: Number(value.toFixed(2)),
                     category,
-                    description: escapeHtml(description),
+                    description: plainText(description),
                     favorite: false,
                     createdAt: now.toISOString(),
                     deleted: false
@@ -2982,30 +3126,6 @@
 
         /* --- New Transaction Type & Value Logic --- */
         // let currentTransactionType = 'income'; // DUPLICADO DESATIVADO
-        function setTransactionType_OLD(type) {
-            currentTransactionType = type;
-            const ti = document.getElementById('toggleIncome');
-            const te = document.getElementById('toggleExpense');
-            const ri = document.getElementById('radioIncome');
-            const re = document.getElementById('radioExpense');
-            const vd = document.getElementById('transactionValue');
-            if (type === 'income') {
-                ti.classList.remove('inactive');
-                te.classList.add('inactive');
-                ri.classList.add('filled');
-                re.classList.remove('filled');
-                vd.classList.remove('expense-color');
-            } else {
-                ti.classList.add('inactive');
-                te.classList.remove('inactive');
-                ri.classList.remove('filled');
-                re.classList.add('filled');
-                vd.classList.add('expense-color');
-            }
-        }
-        function saveNewTransaction_OLD() {
-            addTransaction(currentTransactionType);
-        }
 
         function updateDatePillText() {
             var di = document.getElementById('transactionDate');
@@ -3315,7 +3435,7 @@
             if (!cf) return;
             editingContaFixaId = id;
             document.getElementById('cfModalTitle').textContent = 'Editar Conta Fixa';
-            document.getElementById('cfBillName').value = cf.name;
+            document.getElementById('cfBillName').value = plainText(cf.name);
             document.getElementById('cfBillValue').value = cf.value;
             document.getElementById('cfBillCategory').value = cf.category || '📦';
             document.getElementById('cfBillDueDay').value = cf.dueDay || 10;
@@ -3360,11 +3480,16 @@
 
             const data = {
                 userId: currentUser.uid,
-                name: escapeHtml(name), value, category, dueDay,
+                name: plainText(name), value, category, dueDay,
                 paid: false,
                 isInstallment: false,
                 createdAt: new Date().toISOString()
             };
+            const autoLaunch = typeof vaGetAutoLaunch === 'function' ? vaGetAutoLaunch() : '';
+            const prevCf = editingContaFixaId ? contasFixas.find(c => c.id === editingContaFixaId) : null;
+            data.autoLaunch = autoLaunch || null;
+            // Só lança vencimentos a partir de quando a opção foi ligada
+            data.autoSince = autoLaunch ? ((prevCf && prevCf.autoLaunch && prevCf.autoSince) || getTodayInBrasiliaISO()) : null;
             
             if(monthVal) {
                 const [y, m] = monthVal.split('-');
@@ -3376,7 +3501,7 @@
             }
 
             if (editingContaFixaId) {
-                db.collection('contasFixas').doc(editingContaFixaId).update({ name: escapeHtml(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth })
+                db.collection('contasFixas').doc(editingContaFixaId).update({ name: plainText(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince })
                     .then(() => { showNotification('Conta atualizada!', 'success'); closeModal('addContaFixaModal'); })
                     .catch(e => console.error(e));
             } else {
@@ -3503,7 +3628,7 @@
                 
                 parcelas.push({
                     userId: currentUser.uid,
-                    name: escapeHtml(plotName),
+                    name: plainText(plotName),
                     value: parseFloat(plotVal.toFixed(2)),
                     category: category,
                     dueDay: parseInt(d),
@@ -3865,6 +3990,21 @@
             if (!currentUser) return;
             const opt = document.getElementById('cfNotifOptionsModal');
             const btn = document.getElementById('cfNotifBtn');
+            if (cb.checked && window.vaLembretes && window.vaLembretes.disponivel()) {
+                window.vaLembretes.permitir().then(ok => {
+                    if (!ok) {
+                        cb.checked = false;
+                        showNotification('Permita as notificações do Vou anotar nas configurações do celular.', 'warning');
+                        return;
+                    }
+                    saveNotifPref(true);
+                    if (opt) opt.style.display = 'flex';
+                    if (btn) btn.classList.add('active');
+                    scheduleBillsNotifications();
+                    showNotification('Lembretes ativados!', 'success');
+                }).catch(e => { cb.checked = false; console.error('Lembretes:', e); });
+                return;
+            }
             if (cb.checked) {
                 if (!notificationsSupported) {
                     showNotification('Seu navegador não suporta notificações de app.', 'error');
@@ -3887,6 +4027,7 @@
                 if (opt) opt.style.display = 'none';
                 if (btn) btn.classList.remove('active');
                 saveNotifPref(false);
+                if (window.vaLembretes && window.vaLembretes.disponivel()) window.vaLembretes.limpar().catch(() => {});
             }
         }
         
@@ -3896,6 +4037,11 @@
         }
         
         async function testNotification() {
+            if (window.vaLembretes && window.vaLembretes.disponivel()) {
+                if (await window.vaLembretes.permitido()) await window.vaLembretes.testar();
+                else showNotification('Ative os alertas no interruptor primeiro!', 'warning');
+                return;
+            }
             if (!notificationsSupported || Notification.permission !== 'granted') {
                 showNotification('Ative os alertas no interruptor primeiro!', 'warning');
                 return;
@@ -3923,7 +4069,41 @@
             }, { merge: true }).catch(()=>{});
         }
 
+        // Datas dos avisos de cada conta em aberto: véspera e dia, conforme a preferência.
+        function lembretesDasContas(now = new Date()) {
+            const modo = document.getElementById('cfNotifModeModal')?.value || 'both';
+            const [h, m] = (document.getElementById('cfNotifTimeModal')?.value || '09:00').split(':').map(Number);
+            const lista = [];
+            contasFixas.forEach(cf => {
+                if (cf.deleted) return;
+                const dia = Number(cf.dueDay) || 10;
+                const noMes = (ano, mes) => new Date(ano, mes, Math.min(dia, new Date(ano, mes + 1, 0).getDate()), h, m, 0);
+                const unica = !!(cf.dueYear && cf.dueMonth);
+                if (unica && cf.paid) return;
+                // Conta de todo mês: este mês (se não foi paga) e os dois seguintes, para avisar mesmo sem abrir o app.
+                const datas = unica ? [noMes(Number(cf.dueYear), Number(cf.dueMonth) - 1)]
+                    : [0, 1, 2].filter(i => i > 0 || !cf.paid).map(i => noMes(now.getFullYear(), now.getMonth() + i));
+                datas.forEach(d => {
+                    const vespera = new Date(d); vespera.setDate(vespera.getDate() - 1);
+                    if (modo !== 'day') lista.push({ quando: vespera, titulo: `Vence amanhã: ${plainText(cf.name)}`, texto: `Conta de ${formatCurrency(cf.value)}.` });
+                    if (modo !== 'prev') lista.push({ quando: d, titulo: `Vence hoje: ${plainText(cf.name)}`, texto: `Conta de ${formatCurrency(cf.value)}. Não esqueça de pagar.` });
+                });
+            });
+            return lista;
+        }
+
+        let lembretesTimer = null;
         async function scheduleBillsNotifications() {
+            if (window.vaLembretes && window.vaLembretes.disponivel()) {
+                clearTimeout(lembretesTimer);
+                lembretesTimer = setTimeout(async () => {
+                    try {
+                        if (!currentUser || !document.getElementById('cfNotifToggleModal')?.checked || !(await window.vaLembretes.permitido())) return;
+                        await window.vaLembretes.agendar(lembretesDasContas());
+                    } catch (e) { console.error('Lembretes:', e); }
+                }, 1200);
+                return;
+            }
             if (!notificationsSupported || Notification.permission !== 'granted') return;
             if (!('showTrigger' in Notification.prototype)) {
                 // Silently return since we assume it isn't supported completely on iOS Safari etc.
@@ -3965,7 +4145,7 @@
                     
                     // Agenda véspera
                     if (dayBefore > now && (nMode === 'both' || nMode === 'prev')) {
-                        reg.showNotification(`Vencimento Amanhã: ${cf.name}`, {
+                        reg.showNotification(`Vencimento Amanhã: ${plainText(cf.name)}`, {
                             body: `Sua conta no valor de ${formatCurrency(cf.value)} vence amanhã!`,
                             icon: './assets/icons/icon-192.png',
                             tag: `cf_${cf.id}_vesp_${targetDate.getTime()}`,
@@ -3975,7 +4155,7 @@
                     
                     // Agenda dia
                     if (targetDate > now && (nMode === 'both' || nMode === 'day')) {
-                        reg.showNotification(`Vence Hoje: ${cf.name}`, {
+                        reg.showNotification(`Vence Hoje: ${plainText(cf.name)}`, {
                             body: `Não esqueça de pagar sua conta de ${formatCurrency(cf.value)} hoje às ${nTime}.`,
                             icon: './assets/icons/icon-192.png',
                             tag: `cf_${cf.id}_hoje_${targetDate.getTime()}`,
@@ -4004,6 +4184,17 @@
             return String(value || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
         }
 
+        // Texto de busca de cada lançamento, calculado uma vez por versão do objeto.
+        const txSearchTextCache = new WeakMap();
+        function getTxSearchText(tx) {
+            let text = txSearchTextCache.get(tx);
+            if (text === undefined) {
+                text = normalizeFilterText(`${plainText(tx.description)} ${getCategoryLabel(tx.category)}`);
+                txSearchTextCache.set(tx, text);
+            }
+            return text;
+        }
+
         function performSearch() {
             const query = normalizeFilterText(document.getElementById('searchDescription').value);
             const terms = query.split(/\s+/).filter(Boolean);
@@ -4012,7 +4203,7 @@
             const type = document.getElementById('searchType').value;
             const favoritesOnly = document.getElementById('searchFavorites').checked;
             const matches = getActiveTransactions().filter(tx => {
-                const searchable = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                const searchable = getTxSearchText(tx);
                 return terms.every(term => searchable.includes(term)) &&
                     (!selectedSearchCategories.size || selectedSearchCategories.has(tx.category)) &&
                     (!type || tx.type === type) &&
@@ -4039,13 +4230,55 @@
             performSearch();
         }
 
+        // Desenha listas longas aos poucos: os primeiros itens na hora e o resto conforme a rolagem.
+        // Evita montar milhares de elementos de uma vez (e em telas escondidas).
+        function renderProgressive(container, items, render, options) {
+            const opts = options || {};
+            const first = opts.first || 40;
+            const step = opts.step || 80;
+            if (container._progressiveObserver) container._progressiveObserver.disconnect();
+            container._progressiveObserver = null;
+            const wrapOpen = opts.wrapOpen || '';
+            const wrapClose = opts.wrapClose || '';
+            const html = (from, to) => items.slice(from, to).map(render).join('');
+            container.innerHTML = wrapOpen + html(0, first) + wrapClose;
+            const target = opts.wrapOpen ? container.firstElementChild : container;
+            if (items.length <= first || !('IntersectionObserver' in window)) {
+                if (items.length > first) target.insertAdjacentHTML('beforeend', html(first, items.length));
+                return;
+            }
+            let shown = first;
+            const sentinel = document.createElement('div');
+            sentinel.className = 'list-sentinel';
+            sentinel.setAttribute('aria-hidden', 'true');
+            sentinel.style.height = '1px';
+            container.appendChild(sentinel);
+            const observer = new IntersectionObserver(entries => {
+                if (!entries.some(e => e.isIntersecting)) return;
+                if (target === container) sentinel.insertAdjacentHTML('beforebegin', html(shown, shown + step));
+                else target.insertAdjacentHTML('beforeend', html(shown, shown + step));
+                shown += step;
+                if (shown >= items.length) {
+                    observer.disconnect();
+                    sentinel.remove();
+                    container._progressiveObserver = null;
+                    return;
+                }
+                // Reavalia: se o fim da lista ainda estiver à vista, carrega o próximo bloco.
+                observer.unobserve(sentinel);
+                requestAnimationFrame(() => { if (container._progressiveObserver === observer) observer.observe(sentinel); });
+            }, { rootMargin: '800px 0px' });
+            observer.observe(sentinel);
+            container._progressiveObserver = observer;
+        }
+
         function updateTransactionsList() {
             const list = document.getElementById('transactionsList');
             const query = normalizeFilterText(document.getElementById('transactionsQuery')?.value);
             const type = document.getElementById('transactionsType')?.value || '';
             const month = document.getElementById('transactionsMonth')?.value || '';
             const filtered = getActiveTransactions().filter(tx => {
-                const searchable = normalizeFilterText(`${tx.description} ${getCategoryLabel(tx.category)}`);
+                const searchable = getTxSearchText(tx);
                 return (!query || searchable.includes(query)) && (!type || tx.type === type) && (!month || tx.date.startsWith(month));
             }).sort((a, b) => b.date.localeCompare(a.date) || String(b.time || '').localeCompare(String(a.time || '')));
             const count = document.getElementById('transactionsFilterCount');
@@ -4054,7 +4287,7 @@
                 list.innerHTML = `<div class="empty-state">${getActiveTransactions().length ? 'Nenhum lançamento corresponde aos filtros.' : t('noTransactionsFoundShort')}</div>`;
                 return;
             }
-            list.innerHTML = filtered.map(tx => renderTransactionItem(tx)).join('');
+            renderProgressive(list, filtered, tx => renderTransactionItem(tx));
         }
 
         function clearTransactionFilters() {
@@ -4173,14 +4406,9 @@
             } else if (period === 'week') {
                 const week = document.getElementById('chartWeek')?.value;
                 if (!week) return { labels: [], income: [], expense: [], transactions: [], byCategory: new Map(), totalIncome: 0, totalExpense: 0 };
-                const [year, weekNumber] = week.split('-W').map(Number);
-                const firstDay = new Date(Date.UTC(year, 0, 1 + (weekNumber - 1) * 7));
-                const weekday = firstDay.getUTCDay() || 7;
-                firstDay.setUTCDate(firstDay.getUTCDate() - weekday + 1);
-                const lastDay = new Date(firstDay);
-                lastDay.setUTCDate(lastDay.getUTCDate() + 6);
-                startDate = firstDay.toISOString().slice(0, 10);
-                endDate = lastDay.toISOString().slice(0, 10);
+                const wr = isoWeekRange(week);
+                startDate = wr ? wr.start : today;
+                endDate = wr ? wr.end : today;
             } else if (period === 'year') {
                 const year = document.getElementById('chartYear')?.value;
                 if (!year) return { labels: [], income: [], expense: [], transactions: [], byCategory: new Map(), totalIncome: 0, totalExpense: 0 };
@@ -4249,7 +4477,8 @@
             };
         }
 
-        function updateChart() {
+        async function updateChart() {
+            const updateVersion = ++chartUpdateVersion;
             const canvas = document.getElementById('financeChart');
             if (!canvas) return;
 
@@ -4316,15 +4545,32 @@
             // 3. Update Category Breakdown List with Progress Bars
             renderAppleCategoryBars(data.byCategory, totalTurnover);
 
-            // 4. Render Chart.js Canvas
-            if (typeof Chart === 'undefined') return;
+            // 4. Load Chart.js only when a chart with data is visible.
+            if (!hasData) {
+                if (financeChartInstance) {
+                    financeChartInstance.destroy();
+                    financeChartInstance = null;
+                }
+                return;
+            }
+
+            if (!document.getElementById('charts')?.classList.contains('active')) return;
+
+            let ChartConstructor;
+            try {
+                ChartConstructor = await ensureChartJs();
+            } catch (error) {
+                console.error('Erro ao carregar Chart.js:', error);
+                showNotification('Não foi possível carregar os gráficos. Verifique sua conexão e tente novamente.', 'error');
+                return;
+            }
+
+            if (updateVersion !== chartUpdateVersion || !document.getElementById('charts')?.classList.contains('active')) return;
 
             if (financeChartInstance) {
                 financeChartInstance.destroy();
                 financeChartInstance = null;
             }
-
-            if (!hasData) return;
 
             const isDark = document.body.classList.contains('dark');
             const textColor = isDark ? '#F1F5F9' : '#1E293B';
@@ -4606,7 +4852,7 @@
                 };
             }
 
-            financeChartInstance = new Chart(canvas, chartConfig);
+            financeChartInstance = new ChartConstructor(canvas, chartConfig);
         }
 
         function renderAppleInsightBanner(income, expense, balance, savingsRate, byCategory) {
@@ -4734,9 +4980,9 @@
             const byDate = {};
             filtered.forEach(tx => (byDate[tx.date] ||= []).push(tx));
             const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
-            list.innerHTML = '<div class="search-results-grouped">' + dates.map(date =>
+            renderProgressive(list, dates, date =>
                 `<section class="search-results-date-group"><h4 class="search-results-date-header">${formatDateForDisplay(date)}</h4><div class="search-results-date-list">${byDate[date].map(renderSearchResultCard).join('')}</div></section>`
-            ).join('') + '</div>';
+            , { first: 15, step: 25, wrapOpen: '<div class="search-results-grouped">', wrapClose: '</div>' });
         }
 
         /* ==========================================================================
@@ -4749,20 +4995,43 @@
             return new Promise((resolve, reject) => {
                 const existing = document.querySelector(`script[src="${src}"]`);
                 if (existing) {
-                    if (existing.dataset.loaded === 'true' || window.XLSX || window.Tesseract || window.pdfjsLib) {
+                    if (existing.dataset.loaded === 'true') {
                         return resolve();
                     }
-                    existing.addEventListener('load', () => resolve());
-                    existing.addEventListener('error', e => reject(e));
+                    existing.addEventListener('load', () => resolve(), { once: true });
+                    existing.addEventListener('error', e => {
+                        existing.remove();
+                        reject(e);
+                    }, { once: true });
                     return;
                 }
                 const s = document.createElement('script');
                 s.src = src;
                 s.async = true;
                 s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
-                s.onerror = e => reject(e);
+                s.onerror = e => {
+                    s.remove();
+                    reject(e);
+                };
                 document.head.appendChild(s);
             });
+        }
+
+        let chartJsLoadPromise = null;
+        function ensureChartJs() {
+            if (window.Chart) return Promise.resolve(window.Chart);
+            if (!chartJsLoadPromise) {
+                chartJsLoadPromise = loadScriptAsync('https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js')
+                    .then(() => {
+                        if (!window.Chart) throw new Error('Chart.js não foi disponibilizado após o carregamento.');
+                        return window.Chart;
+                    })
+                    .catch(error => {
+                        chartJsLoadPromise = null;
+                        throw error;
+                    });
+            }
+            return chartJsLoadPromise;
         }
 
         async function ensureXLSX() {
@@ -5152,6 +5421,19 @@
 
         function startVoiceListening() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (window.vaNativo && window.vaNativo('VouAnotar')) {
+                stopVoiceListeningSilently();
+                updateVoiceStatusUI('Pode falar o valor e a descrição!', true);
+                window.vaOuvir().then(texto => {
+                    if (!document.getElementById('voiceTransactionModal').classList.contains('active')) return;
+                    if (!texto) return updateVoiceStatusUI('Nenhum som detectado. Toque no microfone para tentar de novo.', false);
+                    lastSpokenTranscript = texto;
+                    const el = document.getElementById('voiceTranscriptText');
+                    if (el) el.textContent = `"${texto}"`;
+                    finishVoiceListening(texto);
+                }).catch(() => showVoiceFallback('Este aparelho não tem reconhecimento de voz. Digite sua frase abaixo:'));
+                return;
+            }
             if (!SpeechRecognition) {
                 showVoiceFallback('Reconhecimento de voz não suportado neste navegador. Digite sua frase abaixo:');
                 return;
@@ -5294,7 +5576,7 @@
             if (catSelect && data.category) catSelect.value = data.category;
 
             const descInput = document.getElementById('voiceDescription');
-            if (descInput) descInput.value = data.description || '';
+            if (descInput) descInput.value = plainText(data.description);
 
             const dateInput = document.getElementById('voiceDate');
             if (dateInput && data.date) dateInput.value = data.date;
@@ -5311,11 +5593,9 @@
             }
 
             const cleanText = rawText.trim();
-            const geminiKey = localStorage.getItem('gemini_api_key') || window.GEMINI_API_KEY;
-
-            if (geminiKey) {
+            if (typeof vaAIVoice === 'function' && navigator.onLine && currentUser) {
                 try {
-                    const aiResult = await parseWithGeminiAPI(cleanText, geminiKey);
+                    const aiResult = await vaAIVoice(cleanText);
                     if (aiResult && aiResult.value) return aiResult;
                 } catch (e) {
                     console.warn('Fallback para IA local após erro no Gemini:', e);
@@ -5325,45 +5605,6 @@
             return parseWithLocalAI(cleanText);
         }
 
-        async function parseWithGeminiAPI(transcript, apiKey) {
-            const todayStr = typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0];
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-            const prompt = `Analise a seguinte frase falada em português do Brasil para extrair os dados de uma transação financeira:
-"${transcript}"
-Data atual de referência: ${todayStr}
-
-Responda SOMENTE um objeto JSON válido com este formato:
-{
-  "type": "income" ou "expense",
-  "value": número positivo (ex: 45.50),
-  "category": uma entre ["alimentacao","mercado","combustivel","manutencao_veiculo","transporte","moradia","saude","educacao","lazer","salario","freelance","investimentos","outros"],
-  "description": "descrição concisa e limpa (máx 50 caracteres)",
-  "date": "YYYY-MM-DD"
-}`;
-
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: { responseMimeType: "application/json" }
-                })
-            });
-
-            if (!response.ok) throw new Error(`Gemini API Error: ${response.status}`);
-            const data = await response.json();
-            const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!textResponse) throw new Error('Resposta vazia da IA Gemini');
-            const parsed = JSON.parse(textResponse);
-            return {
-                type: parsed.type === 'income' ? 'income' : 'expense',
-                value: parseFloat(parsed.value) || 0,
-                category: parsed.category || 'outros',
-                description: parsed.description || 'Transação por Voz',
-                date: parsed.date || todayStr,
-                confidence: 0.99
-            };
-        }
 
         function parseWithLocalAI(input) {
             const raw = input.trim();
@@ -5372,13 +5613,9 @@ Responda SOMENTE um objeto JSON válido com este formato:
             // 1. Date Detection
             let date = typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0];
             if (/\banteontem\b/i.test(text)) {
-                const d = new Date();
-                d.setDate(d.getDate() - 2);
-                date = d.toISOString().split('T')[0];
+                date = shiftISODate(date, -2);
             } else if (/\bontem\b/i.test(text)) {
-                const d = new Date();
-                d.setDate(d.getDate() - 1);
-                date = d.toISOString().split('T')[0];
+                date = shiftISODate(date, -1);
             } else {
                 const dateMatch = text.match(/\bdia\s+(\d{1,2})(?:\s+de\s+(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?/i);
                 if (dateMatch) {
@@ -5392,8 +5629,8 @@ Responda SOMENTE um objeto JSON válido com este formato:
                         if (mIdx !== -1) month = mIdx;
                     }
                     if (day >= 1 && day <= 31) {
-                        const parsedD = new Date(year, month, day);
-                        date = parsedD.toISOString().split('T')[0];
+                        const parsedD = new Date(Date.UTC(year, month, day));
+                        if (parsedD.getUTCMonth() === month) date = parsedD.toISOString().slice(0, 10);
                     }
                 }
             }
@@ -5627,7 +5864,7 @@ Responda SOMENTE um objeto JSON válido com este formato:
                     time: currentTime,
                     value: parseFloat(value.toFixed(2)),
                     category: String(category).substring(0, 50),
-                    description: escapeHtml(String(description)).substring(0, 100),
+                    description: plainText(description).substring(0, 100),
                     favorite: false,
                     createdAt: new Date().toISOString(),
                     source: 'voice',
@@ -5721,4 +5958,14 @@ Responda SOMENTE um objeto JSON válido com este formato:
 // Service Worker Registration
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js');
+    // Versão nova baixada em segundo plano: vale na próxima abertura, ou ao voltar ao app
+    // depois de 10 min fora (nada digitado se perde nesse caso).
+    let appUpdated = false, hiddenAt = 0;
+    navigator.serviceWorker.addEventListener('message', ev => {
+        if (ev.data && ev.data.type === 'APP_UPDATED') appUpdated = true;
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+        if (appUpdated && hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) location.reload();
+    });
 }

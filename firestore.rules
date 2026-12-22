@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Membro de uma carteira compartilhada
+    function isWalletMember(walletId) {
+      return isAuthenticated()
+        && walletId is string
+        && exists(/databases/$(database)/documents/wallets/$(walletId))
+        && request.auth.uid in get(/databases/$(database)/documents/wallets/$(walletId)).data.members;
+    }
+
+    function walletOf(data) {
+      return data.get('walletId', null);
+    }
+
+    // Lançamentos: do dono, ou de uma carteira da qual o usuário é membro
+    match /transactions/{transactionId} {
+      allow read: if isOwner(resource.data.userId) || isWalletMember(walletOf(resource.data));
+      allow create: if isOwner(request.resource.data.userId)
+        && (walletOf(request.resource.data) == null || isWalletMember(walletOf(request.resource.data)));
+      allow update: if (isOwner(resource.data.userId) || isWalletMember(walletOf(resource.data)))
+        && request.resource.data.userId == resource.data.userId
+        && (walletOf(request.resource.data) == null || isWalletMember(walletOf(request.resource.data)));
+      allow delete: if isOwner(resource.data.userId) || isWalletMember(walletOf(resource.data));
+    }
+
+    match /goals/{goalId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /contasFixas/{contaFixaId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    // Cartões de crédito
+    match /cards/{cardId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    // Carteiras compartilhadas
+    match /wallets/{walletId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.members;
+      allow create: if isOwner(request.resource.data.ownerId)
+        && request.resource.data.members == [request.auth.uid];
+      allow update: if isAuthenticated()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && (
+          // membro atual: altera nome/convite, sai (remove só a si) ou, se dono, remove outros
+          (request.auth.uid in resource.data.members
+            && (request.resource.data.members == resource.data.members
+                || request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
+                || request.auth.uid == resource.data.ownerId))
+          ||
+          // entrar com convite válido: adiciona só a si mesmo
+          (!(request.auth.uid in resource.data.members)
+            && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+            && request.resource.data.members.size() <= 10
+            && request.resource.data.get('lastInvite', '') is string
+            && exists(/databases/$(database)/documents/walletInvites/$(request.resource.data.lastInvite))
+            && get(/databases/$(database)/documents/walletInvites/$(request.resource.data.lastInvite)).data.walletId == walletId)
+        );
+      allow delete: if isOwner(resource.data.ownerId);
+    }
+
+    // Convites: o código é o id do documento (secreto); quem o conhece e está logado pode ler
+    match /walletInvites/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() && code.size() >= 10
+        && isOwner(request.resource.data.createdBy)
+        && isWalletMember(request.resource.data.walletId);
+      allow delete: if isAuthenticated() && isOwner(resource.data.createdBy);
+    }
+
+    match /userSettings/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read, write: if isOwner(userId);
+    }
+  }
+}

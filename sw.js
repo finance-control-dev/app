@@ -2,11 +2,11 @@
  * ============================================================================
  * SERVICE WORKER - CONTROLE FINANCEIRO PWA
  * ============================================================================
- * Versão do Cache Ativo: finance-pwa-v23
+ * Versão do Cache Ativo: finance-pwa-v34
  * 
  * ARQUITETURA DE ARMAZENAMENTO E RESILIÊNCIA OFFLINE:
  * 1. TIER 1 - Navegação e Código Fonte (HTML, JS, CSS):
- *    - Estratégia: Network-First com bypass de cache ('no-store')
+ *    - Estratégia: cópia do aparelho primeiro, atualização em segundo plano
  *    - Objetivo: Garantir que atualizações de código e novos componentes visuais
  *      sejam carregados imediatamente no celular do usuário sem retenção em cache zumbi.
  *    - Fallback: Em caso de ausência de rede (offline total), serve a versão em cache.
@@ -26,25 +26,28 @@
  * ============================================================================
  */
 
-const CACHE_NAME = 'finance-pwa-v23';
+const CACHE_NAME = 'finance-pwa-v34-' + '__ASSET_V__';
 const SHARED_RECEIPTS_CACHE = 'finance-shared-receipts-v1';
 
 /** Lista de ativos essenciais para o funcionamento mínimo do App Shell offline */
+// __ASSET_V__ é trocado pelo build pela mesma versão (?v=) usada no index.html.
+const ASSET_V = '__ASSET_V__';
 const STATIC_PRECACHE = [
     './',
     './index.html',
-    './css/styles.css',
-    './js/app.js',
+    `./css/styles.css?v=${ASSET_V}`,
+    `./css/features.css?v=${ASSET_V}`,
+    `./css/desktop.css?v=${ASSET_V}`,
+    `./js/app.js?v=${ASSET_V}`,
+    `./js/features.js?v=${ASSET_V}`,
+    `./js/extras.js?v=${ASSET_V}`,
+    `./js/native.js?v=${ASSET_V}`,
+    `./css/mobile.css?v=${ASSET_V}`,
     './manifest.json',
-    './favicon.png',
-    './icon-192.png',
-    './icon-512.png',
-    './icon.png',
-    './pix-qr.png',
-    './assets/icons/favicon.png',
-    './assets/icons/icon-192.png',
-    './assets/icons/icon-512.png',
-    './assets/icons/icon.png'
+    './assets/fonts/inter-latin.woff2',
+    './assets/flags/br.png',
+    './assets/icons/favicon-48.png',
+    './assets/icons/icon-192.png'
 ];
 
 /**
@@ -108,32 +111,46 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // 3. Documento HTML / Navegação: Network-First com no-store para evitar cache preso no mobile
+    // 3. Documento HTML: abre na hora com a cópia do aparelho e busca a nova em segundo plano
+    //    (a próxima abertura já usa a versão nova). Sem cópia, vai à rede.
+    //    Links com ?sharedReceipt etc. usam a mesma cópia: a página lê o parâmetro da URL.
+    // Página de download do app: vai sempre à rede e não vira cópia do app.
+    if (url.origin === self.location.origin && /^\/download(\.html)?\/?$/.test(url.pathname)) return;
     if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
-        event.respondWith(
-            fetch(request, { cache: 'no-store' }).then(response => {
-                if (response && response.status === 200) {
-                    const clone = response.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
+        const shellKey = new URL('./index.html', self.registration.scope).href;
+        const network = fetch(request, { cache: 'no-store' }).then(async response => {
+            if (response && response.status === 200 && response.type === 'basic') {
+                const cache = await caches.open(CACHE_NAME);
+                const old = await cache.match(shellKey);
+                const fresh = response.clone();
+                const [a, b] = await Promise.all([old ? old.clone().text() : null, fresh.clone().text()]);
+                await cache.put(shellKey, fresh);
+                if (old && a !== b) {
+                    const list = await self.clients.matchAll({ type: 'window' });
+                    list.forEach(c => c.postMessage({ type: 'APP_UPDATED' }));
                 }
-                return response;
-            }).catch(() => {
-                return caches.match(request).then(cached => cached || caches.match('./index.html'));
-            })
+            }
+            return response;
+        });
+        event.waitUntil(network.then(() => undefined, () => undefined));
+        event.respondWith(
+            caches.match(shellKey).then(cached => cached || network.catch(() => caches.match('./')))
         );
         return;
     }
 
-    // 4. Scripts e Estilos (JS, CSS): Network-First para atualização imediata de patches de código
+    // 4. Scripts e estilos versionados: cache imediato com atualização em segundo plano.
     if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.search.includes('v=')) {
-        event.respondWith(
-            fetch(request, { cache: 'no-store' }).then(networkResponse => {
+        const networkPromise = fetch(request).then(networkResponse => {
                 if (networkResponse && networkResponse.status === 200) {
                     const clone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
+                    return caches.open(CACHE_NAME).then(cache => cache.put(request, clone)).then(() => networkResponse);
                 }
                 return networkResponse;
-            }).catch(() => caches.match(request))
+            });
+        event.waitUntil(networkPromise.then(() => undefined, () => undefined));
+        event.respondWith(
+            caches.match(request).then(cachedResponse => cachedResponse || networkPromise)
         );
         return;
     }
@@ -249,7 +266,7 @@ self.addEventListener('notificationclick', event => {
                 }
                 return client.focus();
             }
-            return clients.openWindow('/');
+            return clients.openWindow(self.registration.scope);
         })
     );
 });

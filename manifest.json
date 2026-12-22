@@ -1,6 +1,6 @@
 {
-    "name": "Finance Control",
-    "short_name": "Finance",
+    "name": "Vou anotar",
+    "short_name": "Vou anotar",
     "start_url": "./",
     "scope": "./",
     "share_target": {
@@ -14,7 +14,10 @@
             "files": [
                 {
                     "name": "files",
-                    "accept": ["image/*", "application/pdf"]
+                    "accept": [
+                        "image/*",
+                        "application/pdf"
+                    ]
                 }
             ]
         }
@@ -29,13 +32,50 @@
             "src": "assets/icons/icon-192.png",
             "sizes": "192x192",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
         },
         {
             "src": "assets/icons/icon-512.png",
             "sizes": "512x512",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
+        }
+    ],
+    "id": "./",
+    "description": "Controle financeiro pessoal",
+    "shortcuts": [
+        {
+            "name": "Nova despesa",
+            "short_name": "Despesa",
+            "url": "./?acao=despesa",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Ler comprovante",
+            "short_name": "Comprovante",
+            "url": "./?acao=recibo",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Lançar por voz",
+            "short_name": "Voz",
+            "url": "./?acao=voz",
+            "icons": [
+                {
+                    "src": "assets/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
         }
     ]
 }

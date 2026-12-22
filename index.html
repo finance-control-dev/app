@@ -4,24 +4,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport"
-        content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Controle Financeiro Aprimorado</title>
-    <link rel="icon" type="image/png" href="./assets/icons/favicon.png">
-    <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon.png">
-    <!-- Chart.js for Apple Pro Analytics -->
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>Vou anotar</title>
+    <link rel="icon" type="image/png" href="./assets/icons/favicon-48.png">
+    <link rel="shortcut icon" type="image/png" href="./assets/icons/favicon-48.png">
     <!-- Heavy libraries (xlsx, tesseract, pdf.js) are loaded on-demand via ensureXLSX, ensureTesseract, ensurePdfLib -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-        rel="stylesheet">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <link rel="preload" href="./assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+        @font-face { font-family: 'Inter'; font-style: normal; font-weight: 300 900; font-display: swap;
+            src: url('./assets/fonts/inter-latin.woff2') format('woff2');
+            unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    </style>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#000000">
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261101_23">
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20261222_1">
+    <link rel="stylesheet" href="./css/features.css?v=20261222_1">
+    <link rel="stylesheet" href="./css/desktop.css?v=20261222_1">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -32,16 +37,16 @@
 #dashboard .dx {
     --x-text: #F8FAFC;
     --x-muted: rgba(203, 213, 225, 0.68);
-    --x-surface: #121A2A;
+    --x-surface: #1A1D24;
     --x-surface-2: rgba(255, 255, 255, 0.05);
     --x-line: rgba(255, 255, 255, 0.08);
-    --x-pos: #34D399;
+    --x-pos: #4ADE80;
     --x-neg: #F87171;
     --x-warn: #FBBF24;
-    --x-brand: #10B981;
-    --x-brand-soft: rgba(16, 185, 129, 0.15);
+    --x-brand: #6366F1;
+    --x-brand-soft: rgba(99, 102, 241, 0.15);
     --x-track: rgba(255, 255, 255, 0.1);
-    --x-hero: linear-gradient(145deg, #0F3D33 0%, #12263F 100%);
+    --x-hero: linear-gradient(145deg, #2A2B5E 0%, #1A1D24 100%);
     --x-hero-text: #F8FAFC;
     --x-hero-muted: rgba(226, 232, 240, 0.72);
     --x-hero-chip: rgba(255, 255, 255, 0.09);
@@ -68,9 +73,9 @@ body.light #dashboard .dx {
     --x-pos: #059669;
     --x-neg: #DC2626;
     --x-warn: #D97706;
-    --x-brand-soft: rgba(16, 185, 129, 0.12);
+    --x-brand-soft: rgba(99, 102, 241, 0.12);
     --x-track: rgba(15, 23, 42, 0.08);
-    --x-hero: linear-gradient(145deg, #059669 0%, #0E7490 100%);
+    --x-hero: linear-gradient(145deg, #4F46E5 0%, #3730A3 100%);
 }
 
 #dashboard .dx *,
@@ -330,7 +335,7 @@ body.light #dashboard .dx {
 }
 
 #dashboard .dx-action-ico.a1 { background: var(--x-brand); color: #fff; font-size: 1.6rem; padding-bottom: 2px; }
-#dashboard .dx-action-ico.a2 { background: #0d3832; border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; border-radius: 14px; }
+#dashboard .dx-action-ico.a2 { background: #23244a; border: 1px solid rgba(99, 102, 241, 0.4); color: #6366F1; border-radius: 14px; }
 #dashboard .dx-action-ico svg { width: 22px; height: 22px; }
 #dashboard .dx-action-ico.a3 { background: #172a50; border: 1px solid rgba(59, 130, 246, 0.4); color: #3b82f6; border-radius: 14px; }
 
@@ -664,7 +669,7 @@ body.light #dashboard .dx {
         0 14px 40px rgba(0, 0, 0, 0.55),
         0 2px 10px rgba(0, 0, 0, 0.3),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
-        inset 0 -1px 2px rgba(16, 185, 129, 0.12);
+        inset 0 -1px 2px rgba(99, 102, 241, 0.12);
     max-width: 680px;
     margin: 0 auto;
     display: grid;
@@ -686,7 +691,7 @@ body.light .apple-tab-bar.apple-liquid-glass-bar {
         0 12px 34px rgba(15, 23, 42, 0.12),
         0 2px 8px rgba(15, 23, 42, 0.05),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-        inset 0 -1px 2px rgba(16, 185, 129, 0.14);
+        inset 0 -1px 2px rgba(99, 102, 241, 0.14);
 }
 
 .apple-liquid-glass-bar .apple-tab-item {
@@ -723,14 +728,15 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
     grid-column: 1 / -1;
     grid-row: 1;
     position: absolute;
-    top: 5px;
-    bottom: 5px;
+    top: 0;
+    height: var(--droplet-h, 38px);
     left: 0;
-    width: var(--droplet-w, 20%);
-    transform: translate3d(var(--droplet-x, 0px), 0, 0);
+    width: var(--droplet-w, 38px);
+    transform: translate3d(var(--droplet-x, 0px), var(--droplet-y, 0px), 0);
     transition:
         transform 0.44s cubic-bezier(0.25, 1.25, 0.38, 1),
         width 0.36s cubic-bezier(0.25, 1, 0.38, 1),
+        height 0.36s cubic-bezier(0.25, 1, 0.38, 1),
         opacity 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
     pointer-events: none;
     z-index: 1;
@@ -739,18 +745,18 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
 
 .apple-liquid-droplet-core {
     position: absolute;
-    inset: 1px 3px;
-    border-radius: 19px;
+    inset: 1px;
+    border-radius: 50%;
     background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%),
-        linear-gradient(145deg, rgba(48, 209, 88, 0.26) 0%, rgba(16, 185, 129, 0.14) 100%);
+        linear-gradient(145deg, rgba(99, 102, 241, 0.26) 0%, rgba(99, 102, 241, 0.14) 100%);
     backdrop-filter: blur(16px) saturate(200%);
     -webkit-backdrop-filter: blur(16px) saturate(200%);
     border: 1px solid rgba(255, 255, 255, 0.34);
     box-shadow:
         inset 0 1.5px 2px rgba(255, 255, 255, 0.65),
-        inset 0 -2px 5px rgba(48, 209, 88, 0.28),
-        0 6px 20px rgba(48, 209, 88, 0.28),
+        inset 0 -2px 5px rgba(99, 102, 241, 0.28),
+        0 6px 20px rgba(99, 102, 241, 0.28),
         0 2px 8px rgba(0, 0, 0, 0.35);
     transform-origin: center center;
     transition: border-radius 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
@@ -774,25 +780,25 @@ body.light .apple-liquid-glass-bar .apple-tab-item {
 body.light .apple-liquid-droplet-core {
     background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.65) 55%, transparent 100%),
-        linear-gradient(145deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.15) 100%);
-    border: 1px solid rgba(16, 185, 129, 0.38);
+        linear-gradient(145deg, rgba(99, 102, 241, 0.25) 0%, rgba(79, 70, 229, 0.15) 100%);
+    border: 1px solid rgba(99, 102, 241, 0.38);
     box-shadow:
         inset 0 1.5px 2px rgba(255, 255, 255, 0.98),
-        inset 0 -2px 4px rgba(16, 185, 129, 0.22),
-        0 6px 18px rgba(16, 185, 129, 0.22),
+        inset 0 -2px 4px rgba(99, 102, 241, 0.22),
+        0 6px 18px rgba(99, 102, 241, 0.22),
         0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .apple-liquid-droplet.on-center-item {
     opacity: 0 !important;
-    transform: translate3d(var(--droplet-x, 0px), 0, 0) scale(0.68) !important;
+    transform: translate3d(var(--droplet-x, 0px), var(--droplet-y, 0px), 0) scale(0.68) !important;
     transition: transform 0.36s cubic-bezier(0.25, 1, 0.38, 1), opacity 0.22s ease !important;
 }
 
 .apple-liquid-glass-bar .apple-tab-item-center .apple-tab-center-icon {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: linear-gradient(135deg, #30D158, #059669) !important;
+    background: linear-gradient(135deg, #6366F1, #4F46E5) !important;
 }
 
 .apple-liquid-droplet.glide-right .apple-liquid-droplet-core {
@@ -818,11 +824,11 @@ body.light .apple-liquid-droplet-core {
 }
 
 .apple-tab-item.active {
-    color: #34D399 !important;
+    color: #818CF8 !important;
 }
 
 body.light .apple-tab-item.active {
-    color: #059669 !important;
+    color: #4F46E5 !important;
 }
 
 .apple-tab-item .apple-tab-icon {
@@ -835,7 +841,7 @@ body.light .apple-tab-item.active {
 }
 
 .apple-tab-item.active .apple-tab-icon {
-    transform: translateY(-2px) scale(1.09);
+    transform: none;
 }
 
 .apple-tab-item .apple-tab-label {
@@ -860,8 +866,8 @@ body.light .apple-tab-item.active {
         border-radius: 24px;
     }
     .apple-liquid-droplet {
-        top: 4px;
-        bottom: 4px;
+        top: 0;
+        bottom: auto;
     }
     .apple-liquid-glass-bar .apple-tab-label {
         font-size: 0.62rem;
@@ -926,20 +932,20 @@ body.light .apple-tab-item.active {
         width: 38px !important;
         height: 38px !important;
         border-radius: 13px !important;
-        background: rgba(16, 185, 129, 0.2) !important;
+        background: rgba(99, 102, 241, 0.2) !important;
         backdrop-filter: blur(14px) !important;
         -webkit-backdrop-filter: blur(14px) !important;
-        border: 1px solid rgba(16, 185, 129, 0.38) !important;
-        color: #34D399 !important;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        border: 1px solid rgba(99, 102, 241, 0.38) !important;
+        color: #818CF8 !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(99, 102, 241, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
         opacity: 0.92;
         transition: transform 0.18s ease, opacity 0.18s ease, background 0.18s ease !important;
     }
     body.light .floating-receipt-btn {
-        background: rgba(16, 185, 129, 0.15) !important;
-        border: 1px solid rgba(16, 185, 129, 0.3) !important;
-        color: #059669 !important;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+        background: rgba(99, 102, 241, 0.15) !important;
+        border: 1px solid rgba(99, 102, 241, 0.3) !important;
+        color: #4F46E5 !important;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
     }
     .floating-receipt-btn:active {
         transform: scale(0.92) !important;
@@ -959,6 +965,7 @@ body.light .apple-tab-item.active {
     }
 }
     </style>
+    <link rel="stylesheet" href="./css/mobile.css?v=20261222_1">
 </head>
 
 <body class="dark">
@@ -978,7 +985,7 @@ body.light .apple-tab-item.active {
             <div class="login-logo">
                 <div class="coin-rain" aria-hidden="true"><span class="falling-coin"></span><span class="falling-coin"></span><span class="falling-coin"></span><span class="falling-coin"></span><span class="falling-coin"></span><span class="falling-bill"></span><span class="falling-bill"></span><span class="falling-bill"></span></div>
             </div>
-            <h2 class="login-title">Bem-vindo ao Finanças</h2>
+            <h2 class="login-title">Bem-vindo ao Vou anotar</h2>
             <p class="login-subtitle">Acesse sua conta para sincronizar seus dados</p>
             <button class="google-login-btn" id="googleLoginBtn" onclick="loginWithGoogle()">
                 <svg viewBox="0 0 48 48" width="24" height="24">
@@ -1004,7 +1011,7 @@ body.light .apple-tab-item.active {
     <!-- Header -->
     <header class="header">
         <div class="header-new-left">
-            <div class="header-icon-circle" onclick="showTab('dashboard')" style="cursor:pointer;" aria-label="Finanças Pro - Ir para Dashboard" title="Ir para Dashboard">
+            <div class="header-icon-circle" onclick="showTab('dashboard')" style="cursor:pointer;" aria-label="Vou anotar - Ir para o início" title="Ir para Dashboard">
                 <div class="header-icon-ambient-glow"></div>
                 <svg viewBox="0 0 28 28" width="24" height="24" fill="none" class="header-icon-svg">
                     <defs>
@@ -1029,7 +1036,7 @@ body.light .apple-tab-item.active {
                     <!-- Growth Trend Path -->
                     <path d="M6 18.5l4.5-4 4 3 6.5-6.5" stroke="url(#appleHdrEmerald)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
                     <!-- Trend Arrow -->
-                    <path d="M17.5 11h3.5v3.5" stroke="#30D158" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M17.5 11h3.5v3.5" stroke="#6366F1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
                     <!-- Gold Smart Nodes -->
                     <circle cx="6" cy="18.5" r="1.8" fill="url(#appleHdrGold)" />
                     <circle cx="20.5" cy="19" r="2.2" fill="url(#appleHdrGold)" />
@@ -1092,7 +1099,7 @@ body.light .apple-tab-item.active {
             <button type="button" class="icon-toggle-btn" id="langToggleBtn" onclick="toggleLanguage()"
                 title="Mudar Idioma">
                 <!-- Icon will be set by JS -->
-                <img src="https://flagcdn.com/w40/br.png" alt="Brazil Flag"
+                <img src="./assets/flags/br.png" alt="Brazil Flag"
                     style="width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">
             </button>
 
@@ -1220,7 +1227,7 @@ body.light .apple-tab-item.active {
                 </svg>
                 <span data-i18n="menuContact">Contato</span>
             </button>
-            <button class="menu-item" onclick="optimizeAppMemoryAndCache(true); closeMenu();" style="color: #30D158;">
+            <button class="menu-item" onclick="optimizeAppMemoryAndCache(true); closeMenu();">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="rgba(48,209,88,0.18)"></polygon>
                 </svg>
@@ -1389,17 +1396,17 @@ body.light .apple-tab-item.active {
                                 <button type="button" class="home-date-arrow" onclick="event.stopPropagation();nextDay();" title="Próximo dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                             </div>
                         </div>
-                        <div class="value-input-wrapper"><input type="number" id="transactionValue" class="value-display-amount" step="0.01" min="0" placeholder="0,00" required></div>
+                        <div class="value-input-wrapper"><input type="number" inputmode="decimal" id="transactionValue" class="value-display-amount" step="0.01" min="0" placeholder="0,00" required></div>
                     </div>
                     <input type="date" id="transactionDate" required style="display:none;">
                     <div class="new-tx-fields-row">
                         <div class="new-tx-field">
                             <div class="form-row-label" data-i18n="category">CATEGORIA</div>
-                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon">📋</span></div><select id="transactionCategory" class="form-select" required style="flex:1;"><option value="" data-i18n="selectCategory">Selecione uma categoria</option><option value="alimentacao">&#127869; Alimentacao</option><option value="mercado">&#128722; Mercado</option><option value="combustivel">&#9981; Combustivel</option><option value="manutencao_veiculo">&#128295; Manutencao Veiculo</option><option value="transporte">&#128663; Transporte</option><option value="moradia">&#127968; Moradia</option><option value="saude">&#127973; Saude</option><option value="educacao">&#128218; Educacao</option><option value="lazer">&#127918; Lazer</option><option value="salario">&#128188; Salario</option><option value="freelance">&#128187; Freelance</option><option value="investimentos">&#128200; Investimentos</option><option value="outros">&#128230; Outros</option></select></div>
+                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span></div><select id="transactionCategory" class="form-select" required style="flex:1;"><option value="" data-i18n="selectCategory">Selecione uma categoria</option><option value="alimentacao">&#127869; Alimentacao</option><option value="mercado">&#128722; Mercado</option><option value="combustivel">&#9981; Combustivel</option><option value="manutencao_veiculo">&#128295; Manutencao Veiculo</option><option value="transporte">&#128663; Transporte</option><option value="moradia">&#127968; Moradia</option><option value="saude">&#127973; Saude</option><option value="educacao">&#128218; Educacao</option><option value="lazer">&#127918; Lazer</option><option value="salario">&#128188; Salario</option><option value="freelance">&#128187; Freelance</option><option value="investimentos">&#128200; Investimentos</option><option value="outros">&#128230; Outros</option></select></div>
                         </div>
                         <div class="new-tx-field">
                             <div class="form-row-label" data-i18n="description">DESCRICAO</div>
-                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon">📝</span></div><input type="text" id="transactionDescription" class="form-input" data-i18n-placeholder="placeholderDescShort" placeholder="Descrição da transação" required style="flex:1;"></div>
+                            <div class="form-row-styled"><div class="form-row-icon"><span class="form-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div><input type="text" id="transactionDescription" class="form-input" data-i18n-placeholder="placeholderDescShort" placeholder="Descrição da transação" required style="flex:1;"></div>
                         </div>
                     </div>
                     <label class="favorite-row" for="transactionFavorite">
@@ -1415,9 +1422,9 @@ body.light .apple-tab-item.active {
             <div class="card">
                 <h3 class="mb-2" data-i18n="dailyTransactions">Transacoes do Dia Selecionado</h3>
                 <div class="stats-grid mb-2">
-                    <div class="stat-card income"><div class="stat-icon">&#128176;</div><div class="stat-value" id="dailyIncome">R$ 0,00</div><div class="stat-label" data-i18n="gains">Ganhos</div></div>
-                    <div class="stat-card expense"><div class="stat-icon">&#128184;</div><div class="stat-value" id="dailyExpense">R$ 0,00</div><div class="stat-label" data-i18n="spending">Gastos</div></div>
-                    <div class="stat-card balance"><div class="stat-icon">&#128202;</div><div class="stat-value" id="dailyBalance">R$ 0,00</div><div class="stat-label" data-i18n="balance">Saldo</div></div>
+                    <div class="stat-card income"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></div><div class="stat-value" id="dailyIncome">R$ 0,00</div><div class="stat-label" data-i18n="gains">Ganhos</div></div>
+                    <div class="stat-card expense"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg></div><div class="stat-value" id="dailyExpense">R$ 0,00</div><div class="stat-label" data-i18n="spending">Gastos</div></div>
+                    <div class="stat-card balance"><div class="stat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div><div class="stat-value" id="dailyBalance">R$ 0,00</div><div class="stat-label" data-i18n="balance">Saldo</div></div>
                 </div>
                 <div id="dailyTransactionsList"></div>
             </div>
@@ -1617,7 +1624,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="chart-period-input apple-period-inputs" id="chartYearGroup" style="display:none;">
                         <label class="apple-mini-label">Ano Selecionado</label>
-                        <input type="number" id="chartYear" class="form-input" min="2020" max="2035" onchange="updateChart()">
+                        <input type="number" inputmode="numeric" id="chartYear" class="form-input" min="2020" max="2035" onchange="updateChart()">
                     </div>
                     <div class="chart-period-input" id="chartWeekGroup" style="display:none;">
                         <input type="week" id="chartWeek" class="form-input" onchange="updateChart()">
@@ -1866,7 +1873,7 @@ body.light .apple-tab-item.active {
                 <div class="summary-content" id="yearlySummaryContent">
                     <div class="summary-body">
                         <div class="form-group"><label class="form-label" data-i18n="selectYear">Selecionar
-                                Ano</label><input type="number" id="yearlySummaryDate" class="form-input" min="2020"
+                                Ano</label><input type="number" inputmode="numeric" id="yearlySummaryDate" class="form-input" min="2020"
                                 max="2030" onchange="updateYearlySummary()"></div>
                         <div class="stats-grid mb-2">
                             <div class="stat-card income">
@@ -1948,7 +1955,7 @@ body.light .apple-tab-item.active {
 
                 <!-- Balance input row (hidden by default, toggled by edit button) -->
                 <div class="cf-set-balance-row" id="cfBalanceEditRow" style="display:none;margin-bottom:0.75rem;">
-                    <input type="number" id="cfBalanceInput" class="form-input" step="0.01" min="0"
+                    <input type="number" inputmode="decimal" id="cfBalanceInput" class="form-input" step="0.01" min="0"
                         placeholder="Novo saldo base (R$)" oninput="cfUpdateViews()">
                     <button class="btn btn-primary" onclick="cfSaveBalance()"
                         style="flex-shrink:0;padding:0.75rem 1.1rem;border-radius:12px;">
@@ -2048,14 +2055,14 @@ body.light .apple-tab-item.active {
                     <div style="width:80px; height:80px; background:linear-gradient(135deg, var(--primary), var(--primary-light)); border-radius:24px; display:flex; align-items:center; justify-content:center; margin:0 auto 1rem; box-shadow:0 0 40px var(--primary-glow);">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                     </div>
-                    <h1 style="font-size:1.8rem; font-weight:800; margin-bottom:0.5rem; letter-spacing:-0.5px;">Controle Financeiro</h1>
+                    <h1 style="font-size:1.8rem; font-weight:800; margin-bottom:0.5rem; letter-spacing:-0.5px;">Vou anotar</h1>
                     <p style="font-size:1rem; opacity:0.7; margin-bottom:2rem; line-height:1.6;">V 2.0 | Solução inteligente, moderna e segura para sua gestão financeira</p>
                 </div>
 
                 <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.2); border-radius:16px; padding:1.5rem; margin-bottom:2rem;">
                     <h3 style="font-size:1.2rem; margin-bottom:1rem; color:var(--primary); font-weight:700;">📱 O que é o Aplicativo?</h3>
                     <p style="font-size:0.95rem; line-height:1.7; opacity:0.9; margin-bottom:0.8rem;">
-                        O <strong>Controle Financeiro</strong> é um Progressive Web App (PWA) de alto desempenho desenvolvido para proporcionar controle total sobre suas receitas, despesas, contas fixas e metas financeiras em uma única plataforma intuitiva.
+                        O <strong>Vou anotar</strong> é um Progressive Web App (PWA) de alto desempenho desenvolvido para proporcionar controle total sobre suas receitas, despesas, contas fixas e metas financeiras em uma única plataforma intuitiva.
                     </p>
                     <p style="font-size:0.95rem; line-height:1.7; opacity:0.9;">
                         Com sincronização em tempo real na nuvem do <strong>Google Firebase</strong> e login com sua conta Google, todos os seus lançamentos ficam protegidos e acessíveis instantaneamente em qualquer celular, tablet ou computador, mesmo com conexão instável ou offline.
@@ -2088,7 +2095,7 @@ body.light .apple-tab-item.active {
                                 <strong style="color:var(--primary-light);">⚡ Envio Instantâneo & Segundo Plano:</strong> A transação e o comprovante são confirmados em menos de 300 ms, enquanto a sincronização com o Firebase Storage ocorre silenciosamente.
                             </div>
                             <div>
-                                <strong style="color:var(--primary-light);">📲 Compartilhamento Direto (PWA):</strong> Compartilhe o comprovante direto de outros aplicativos (WhatsApp, app do banco ou galeria) para o Controle Financeiro via menu de compartilhamento.
+                                <strong style="color:var(--primary-light);">📲 Compartilhamento Direto (PWA):</strong> Compartilhe o comprovante direto de outros aplicativos (WhatsApp, app do banco ou galeria) para o Vou anotar via menu de compartilhamento.
                             </div>
                         </div>
                     </div>
@@ -2281,7 +2288,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="apple-storage-stat-item">
                         <span class="apple-storage-stat-label">Desempenho da Memória</span>
-                        <strong class="apple-storage-stat-value" id="storageHealthStatus" style="color: #30D158;">Excelente</strong>
+                        <strong class="apple-storage-stat-value" id="storageHealthStatus" style="color: #6366F1;">Excelente</strong>
                     </div>
                 </div>
                 <div class="apple-storage-actions">
@@ -2315,7 +2322,7 @@ body.light .apple-tab-item.active {
                     <a class="btn btn-primary" href="https://api.whatsapp.com/send?phone=5567996376978" target="_blank" rel="noopener noreferrer">Falar pelo WhatsApp</a>
                 </div>
                 <figure style="margin:0;text-align:center;">
-                    <img class="developer-pix-qr" src="./assets/images/pix-qr.png" alt="QR Code PIX para apoiar o desenvolvedor">
+                    <img class="developer-pix-qr" src="./assets/images/pix-qr.png" alt="QR Code PIX para apoiar o desenvolvedor" loading="lazy">
                     <figcaption style="margin-top:0.6rem;color:var(--dark-text-3);font-size:0.8rem;">Escaneie com o app do seu banco</figcaption>
                 </figure>
             </section>
@@ -2337,7 +2344,7 @@ body.light .apple-tab-item.active {
                 </div>
                 <div class="form-group">
                     <label class="form-label">VALOR (R$)</label>
-                    <input type="number" id="cfBillValue" class="form-input" step="0.01" min="0.01" placeholder="0,00"
+                    <input type="number" inputmode="decimal" id="cfBillValue" class="form-input" step="0.01" min="0.01" placeholder="0,00"
                         required>
                 </div>
                 <div class="form-group">
@@ -2365,7 +2372,7 @@ body.light .apple-tab-item.active {
                     </div>
                     <div class="form-group" style="width:110px;">
                         <label class="form-label">VENCIMENTO</label>
-                        <input type="number" id="cfBillDueDay" class="form-input" min="1" max="31" placeholder="Ex: 10" value="10">
+                        <input type="number" inputmode="numeric" id="cfBillDueDay" class="form-input" min="1" max="31" placeholder="Ex: 10" value="10">
                     </div>
                 </div>
                 <div class="btn-group">
@@ -2401,11 +2408,11 @@ body.light .apple-tab-item.active {
                     <div style="display:flex; gap:10px;">
                         <div class="form-group" style="flex:1;">
                             <label class="form-label">VALOR TOTAL (R$)</label>
-                            <input type="number" id="cpBillTotal" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
+                            <input type="number" inputmode="decimal" id="cpBillTotal" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
                         </div>
                         <div class="form-group" style="flex:1;">
                             <label class="form-label">Nº DE PARCELAS</label>
-                            <input type="number" id="cpBillInstallments" class="form-input" min="2" max="120" placeholder="Ex: 5" value="2" required>
+                            <input type="number" inputmode="numeric" id="cpBillInstallments" class="form-input" min="2" max="120" placeholder="Ex: 5" value="2" required>
                         </div>
                     </div>
                     <div style="display:flex; gap:10px;">
@@ -2509,7 +2516,7 @@ body.light .apple-tab-item.active {
                     </select>
                 </div>
                 <div class="form-group"><label class="form-label" data-i18n="value">Valor (R$)</label><input
-                        type="number" id="editTransactionValue" class="form-input" step="0.01" min="0" max="999999.99"
+                        type="number" inputmode="decimal" id="editTransactionValue" class="form-input" step="0.01" min="0" max="999999.99"
                         required></div>
                 <div class="form-group"><label class="form-label" data-i18n="category">Categoria</label>
                     <select id="editTransactionCategory" class="form-select" required>
@@ -2611,10 +2618,10 @@ body.light .apple-tab-item.active {
                         Meta</label><input type="text" id="goalDescription" class="form-input"
                         data-i18n-placeholder="goalPlaceholder" placeholder="Ex: Comprar um carro" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalTarget">Valor da Meta
-                        (R$)</label><input type="number" id="goalTarget" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="goalTarget" class="form-input" step="0.01" min="0"
                         placeholder="0,00" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalCurrent">Valor Atual
-                        (R$)</label><input type="number" id="goalCurrent" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="goalCurrent" class="form-input" step="0.01" min="0"
                         placeholder="0,00" value="0"></div>
                 <div class="btn-group"><button type="button" class="btn btn-primary" onclick="addGoal()"><svg width="16"
                             height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2639,10 +2646,10 @@ body.light .apple-tab-item.active {
                 <div class="form-group"><label class="form-label" data-i18n="goalDescription">Descricao da
                         Meta</label><input type="text" id="editGoalDescription" class="form-input" required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalTarget">Valor da Meta
-                        (R$)</label><input type="number" id="editGoalTarget" class="form-input" step="0.01" min="0"
+                        (R$)</label><input type="number" inputmode="decimal" id="editGoalTarget" class="form-input" step="0.01" min="0"
                         required></div>
                 <div class="form-group"><label class="form-label" data-i18n="goalCurrent">Valor Atual
-                        (R$)</label><input type="number" id="editGoalCurrent" class="form-input" step="0.01" min="0">
+                        (R$)</label><input type="number" inputmode="decimal" id="editGoalCurrent" class="form-input" step="0.01" min="0">
                 </div>
                 <div class="btn-group"><button type="button" class="btn btn-primary" onclick="saveGoalEdit()"><svg
                             width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -2839,7 +2846,7 @@ body.light .apple-tab-item.active {
             <svg class="fab-icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
     </div>
-    <input id="receiptUploadInput" type="file" accept="image/*,application/pdf" capture="environment" hidden onchange="handleReceiptFileSelection(event)">
+    <input id="receiptUploadInput" type="file" accept="image/*,application/pdf" hidden onchange="handleReceiptFileSelection(event)">
 
     <!-- Modal de Edição do Comprovante (Antes da Leitura da IA) -->
     <div class="modal-overlay" id="receiptEditModal" role="presentation" style="z-index: 2700;">
@@ -3032,7 +3039,7 @@ body.light .apple-tab-item.active {
 
                     <div class="form-group mb-2">
                         <label class="form-label" for="voiceAmount" style="font-size:0.8rem;">VALOR (R$)</label>
-                        <input type="number" id="voiceAmount" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
+                        <input type="number" inputmode="decimal" id="voiceAmount" class="form-input" step="0.01" min="0.01" placeholder="0,00" required>
                     </div>
 
                     <div class="form-group mb-2">
@@ -3257,7 +3264,10 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261101_23"></script>
+    <script defer src="./js/app.js?v=20261222_1"></script>
+    <script defer src="./js/features.js?v=20261222_1"></script>
+    <script defer src="./js/extras.js?v=20261222_1"></script>
+    <script defer src="./js/native.js?v=20261222_1"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';
@@ -3265,15 +3275,6 @@ body.light .apple-tab-item.active {
         window.dashMonthPopoverOpen = Boolean(window.dashMonthPopoverOpen);
 
         try {
-            if ('caches' in window) {
-                caches.keys().then(function(keys) {
-                    keys.forEach(function(k) {
-                        if (k.indexOf('finance-pwa-v') === 0 && k !== 'finance-pwa-v23') {
-                            caches.delete(k).catch(function(){});
-                        }
-                    });
-                }).catch(function(){});
-            }
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistrations().then(function(regs) {
                     regs.forEach(function(r) { try { r.update(); } catch (_) {} });
@@ -3300,7 +3301,7 @@ body.light .apple-tab-item.active {
                     break;
                 }
             }
-            if (targetIndex === -1 && tabName === 'menu') {
+            if (targetIndex === -1) { // tela aberta pelo menu: marca "Mais"
                 for (var m = 0; m < items.length; m++) {
                     if (items[m].dataset.tab === 'menu') { targetIndex = m; break; }
                 }
@@ -3316,13 +3317,20 @@ body.light .apple-tab-item.active {
 
             var isCenter = targetBtn.classList.contains('apple-tab-item-center');
             var barRect = bar.getBoundingClientRect();
-            var btnRect = targetBtn.getBoundingClientRect();
-
-            var x = btnRect.width > 0 ? (btnRect.left - barRect.left) : targetBtn.offsetLeft;
-            var w = btnRect.width || targetBtn.offsetWidth;
+            var barStyle = window.getComputedStyle(bar);
+            var paddingLeft = parseFloat(barStyle.paddingLeft) || 0;
+            var paddingTop = parseFloat(barStyle.paddingTop) || 0;
+            var icon = targetBtn.querySelector('.apple-tab-icon');
+            var iconRect = icon ? icon.getBoundingClientRect() : targetBtn.getBoundingClientRect();
+            var w = Math.max(36, iconRect.width + 12);
+            var h = Math.max(36, iconRect.height + 12);
+            var x = iconRect.left - barRect.left - bar.clientLeft - paddingLeft + (iconRect.width - w) / 2;
+            var y = iconRect.top - barRect.top - bar.clientTop - paddingTop + (iconRect.height - h) / 2;
 
             droplet.style.setProperty('--droplet-x', x + 'px');
+            droplet.style.setProperty('--droplet-y', y + 'px');
             droplet.style.setProperty('--droplet-w', w + 'px');
+            droplet.style.setProperty('--droplet-h', h + 'px');
 
             if (isCenter) {
                 droplet.classList.add('on-center-item');
