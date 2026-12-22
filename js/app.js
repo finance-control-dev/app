@@ -1837,6 +1837,14 @@
             const date = formatDateForDisplay(tx.date);
             const isPdf = currentReceiptViewerIsPdf;
 
+            // No app não há outra aba (abriria por cima do próprio app): entrega ao visualizador do aparelho.
+            if (window.vaNativo && window.vaNativo('VouAnotar')) {
+                const nome = `comprovante_${tx.date}.${isPdf ? 'pdf' : 'jpg'}`;
+                fetch(currentReceiptViewerData).then(r => r.blob()).then(b => window.vaSalvarArquivo(b, nome, true))
+                    .catch(e => { console.error('Abrir comprovante:', e); showNotification('Não foi possível abrir o comprovante', 'error'); });
+                return;
+            }
+
             const w = window.open('');
             if (!w) {
                 window.open(currentReceiptViewerData, '_blank');
@@ -2171,7 +2179,8 @@
             getReceiptOcrWorker().catch(error => console.warn('Pré-carregamento do OCR indisponível:', error));
             const input = document.getElementById('receiptUploadInput');
             input.value = '';
-            input.click();
+            if (window.vaEscolherRecibo && matchMedia('(pointer: coarse)').matches) window.vaEscolherRecibo(input);
+            else input.click();
         }
 
         let selectedReceiptBlob = null;
@@ -3981,6 +3990,21 @@
             if (!currentUser) return;
             const opt = document.getElementById('cfNotifOptionsModal');
             const btn = document.getElementById('cfNotifBtn');
+            if (cb.checked && window.vaLembretes && window.vaLembretes.disponivel()) {
+                window.vaLembretes.permitir().then(ok => {
+                    if (!ok) {
+                        cb.checked = false;
+                        showNotification('Permita as notificações do Vou anotar nas configurações do celular.', 'warning');
+                        return;
+                    }
+                    saveNotifPref(true);
+                    if (opt) opt.style.display = 'flex';
+                    if (btn) btn.classList.add('active');
+                    scheduleBillsNotifications();
+                    showNotification('Lembretes ativados!', 'success');
+                }).catch(e => { cb.checked = false; console.error('Lembretes:', e); });
+                return;
+            }
             if (cb.checked) {
                 if (!notificationsSupported) {
                     showNotification('Seu navegador não suporta notificações de app.', 'error');
@@ -4003,6 +4027,7 @@
                 if (opt) opt.style.display = 'none';
                 if (btn) btn.classList.remove('active');
                 saveNotifPref(false);
+                if (window.vaLembretes && window.vaLembretes.disponivel()) window.vaLembretes.limpar().catch(() => {});
             }
         }
         
@@ -4012,6 +4037,11 @@
         }
         
         async function testNotification() {
+            if (window.vaLembretes && window.vaLembretes.disponivel()) {
+                if (await window.vaLembretes.permitido()) await window.vaLembretes.testar();
+                else showNotification('Ative os alertas no interruptor primeiro!', 'warning');
+                return;
+            }
             if (!notificationsSupported || Notification.permission !== 'granted') {
                 showNotification('Ative os alertas no interruptor primeiro!', 'warning');
                 return;
@@ -4039,7 +4069,41 @@
             }, { merge: true }).catch(()=>{});
         }
 
+        // Datas dos avisos de cada conta em aberto: véspera e dia, conforme a preferência.
+        function lembretesDasContas(now = new Date()) {
+            const modo = document.getElementById('cfNotifModeModal')?.value || 'both';
+            const [h, m] = (document.getElementById('cfNotifTimeModal')?.value || '09:00').split(':').map(Number);
+            const lista = [];
+            contasFixas.forEach(cf => {
+                if (cf.deleted) return;
+                const dia = Number(cf.dueDay) || 10;
+                const noMes = (ano, mes) => new Date(ano, mes, Math.min(dia, new Date(ano, mes + 1, 0).getDate()), h, m, 0);
+                const unica = !!(cf.dueYear && cf.dueMonth);
+                if (unica && cf.paid) return;
+                // Conta de todo mês: este mês (se não foi paga) e os dois seguintes, para avisar mesmo sem abrir o app.
+                const datas = unica ? [noMes(Number(cf.dueYear), Number(cf.dueMonth) - 1)]
+                    : [0, 1, 2].filter(i => i > 0 || !cf.paid).map(i => noMes(now.getFullYear(), now.getMonth() + i));
+                datas.forEach(d => {
+                    const vespera = new Date(d); vespera.setDate(vespera.getDate() - 1);
+                    if (modo !== 'day') lista.push({ quando: vespera, titulo: `Vence amanhã: ${plainText(cf.name)}`, texto: `Conta de ${formatCurrency(cf.value)}.` });
+                    if (modo !== 'prev') lista.push({ quando: d, titulo: `Vence hoje: ${plainText(cf.name)}`, texto: `Conta de ${formatCurrency(cf.value)}. Não esqueça de pagar.` });
+                });
+            });
+            return lista;
+        }
+
+        let lembretesTimer = null;
         async function scheduleBillsNotifications() {
+            if (window.vaLembretes && window.vaLembretes.disponivel()) {
+                clearTimeout(lembretesTimer);
+                lembretesTimer = setTimeout(async () => {
+                    try {
+                        if (!currentUser || !document.getElementById('cfNotifToggleModal')?.checked || !(await window.vaLembretes.permitido())) return;
+                        await window.vaLembretes.agendar(lembretesDasContas());
+                    } catch (e) { console.error('Lembretes:', e); }
+                }, 1200);
+                return;
+            }
             if (!notificationsSupported || Notification.permission !== 'granted') return;
             if (!('showTrigger' in Notification.prototype)) {
                 // Silently return since we assume it isn't supported completely on iOS Safari etc.
@@ -5357,6 +5421,19 @@
 
         function startVoiceListening() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (window.vaNativo && window.vaNativo('VouAnotar')) {
+                stopVoiceListeningSilently();
+                updateVoiceStatusUI('Pode falar o valor e a descrição!', true);
+                window.vaOuvir().then(texto => {
+                    if (!document.getElementById('voiceTransactionModal').classList.contains('active')) return;
+                    if (!texto) return updateVoiceStatusUI('Nenhum som detectado. Toque no microfone para tentar de novo.', false);
+                    lastSpokenTranscript = texto;
+                    const el = document.getElementById('voiceTranscriptText');
+                    if (el) el.textContent = `"${texto}"`;
+                    finishVoiceListening(texto);
+                }).catch(() => showVoiceFallback('Este aparelho não tem reconhecimento de voz. Digite sua frase abaixo:'));
+                return;
+            }
             if (!SpeechRecognition) {
                 showVoiceFallback('Reconhecimento de voz não suportado neste navegador. Digite sua frase abaixo:');
                 return;

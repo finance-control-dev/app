@@ -443,7 +443,7 @@
         .value-display-amount {
             font-size: 2.2rem;
             font-weight: 800;
-            color: var(--primary);
+            color: var(--success-light); /* mesmo verde dos ganhos lançados */
             background: transparent;
             border: none;
             outline: none;
@@ -455,12 +455,17 @@
             letter-spacing: -0.5px;
         }
 
-        .expense-mode .value-display-amount {
+        .light .value-display-amount {
+            color: var(--success);
+        }
+
+        .expense-mode .value-display-amount,
+        .light .expense-mode .value-display-amount {
             color: var(--danger);
         }
 
         .value-display-amount::placeholder {
-            color: rgba(99, 102, 241, 0.35);
+            color: rgba(34, 197, 94, 0.45);
         }
 
         .expense-mode .value-display-amount::placeholder {
@@ -4587,15 +4592,19 @@
             left: 3px;
             width: calc(50% - 3px);
             height: calc(100% - 6px);
-            background: #6366F1;
-            /* Green default */
+            background: var(--success-light);
             border-radius: 9999px;
             transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease;
             z-index: 1;
-            box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
+            box-shadow: 0 3px 10px rgba(34, 197, 94, 0.3);
         }
 
-        .segmented-background.bg-expense {
+        .light .segmented-background {
+            background: var(--success);
+        }
+
+        .segmented-background.bg-expense,
+        .light .segmented-background.bg-expense {
             background: #ef4444;
             box-shadow: 0 3px 10px rgba(239, 68, 68, 0.35);
             /* Red expense */
@@ -4644,6 +4653,11 @@
 
         .light .segmented-btn.active {
             color: #ffffff;
+        }
+
+        /* Texto escuro sobre o verde: branco não se lê bem */
+        #btnIncome.active {
+            color: #052E16;
         }
 
         /* ==================== CONTAS FIXAS ==================== */

@@ -13,12 +13,14 @@ cp -r favicon.png icon.png icon-192.png icon-512.png pix-qr.png manifest.json as
 "$BIN/terser" js/app.js --compress passes=2 --mangle --ecma 2020 -o dist/js/app.js
 "$BIN/terser" js/features.js --compress passes=2 --mangle --ecma 2020 -o dist/js/features.js
 "$BIN/terser" js/extras.js --compress passes=2 --mangle --ecma 2020 -o dist/js/extras.js
+"$BIN/terser" js/native.js --compress passes=2 --mangle --ecma 2020 -o dist/js/native.js
 ASSET_V=$(grep -o 'js/app.js?v=[0-9A-Za-z_]*' index.html | head -1 | cut -d= -f2)
 [ -n "$ASSET_V" ] || { echo "versão ?v= não encontrada no index.html" >&2; exit 1; }
 sed "s/__ASSET_V__/$ASSET_V/g" sw.js | "$BIN/terser" --compress --mangle --ecma 2020 -o dist/sw.js
 "$BIN/lightningcss" --minify css/styles.css -o dist/css/styles.css
 "$BIN/lightningcss" --minify css/features.css -o dist/css/features.css
 "$BIN/lightningcss" --minify css/desktop.css -o dist/css/desktop.css
+"$BIN/lightningcss" --minify css/mobile.css -o dist/css/mobile.css
 "$BIN/html-minifier-terser" --collapse-whitespace --conservative-collapse --remove-comments \
     --minify-css true --minify-js '{"mangle":false,"compress":false}' -o dist/index.html index.html
 

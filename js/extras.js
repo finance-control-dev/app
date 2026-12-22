@@ -621,7 +621,13 @@ REGRAS
         $('vaDeleteGo').disabled = true;
         try {
             status('Confirmando sua identidade…');
-            await user.reauthenticateWithPopup(googleProvider);
+            const nat = window.vaNativeAuth && window.vaNativeAuth();
+            if (nat) {   // no app a janela do Google não abre: confirma pelo login do aparelho
+                const r = await nat.signInWithGoogle({ skipNativeAuth: true });
+                const c = r && r.credential;
+                if (!c || !c.idToken) throw new Error('sem credencial');
+                await user.reauthenticateWithCredential(firebase.auth.GoogleAuthProvider.credential(c.idToken, c.accessToken));
+            } else await user.reauthenticateWithPopup(googleProvider);
             const uid = user.uid;
             const delQuery = async (q, label) => {
                 status(`Apagando ${label}…`);

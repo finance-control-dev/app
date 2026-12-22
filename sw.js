@@ -41,6 +41,8 @@ const STATIC_PRECACHE = [
     `./js/app.js?v=${ASSET_V}`,
     `./js/features.js?v=${ASSET_V}`,
     `./js/extras.js?v=${ASSET_V}`,
+    `./js/native.js?v=${ASSET_V}`,
+    `./css/mobile.css?v=${ASSET_V}`,
     './manifest.json',
     './assets/fonts/inter-latin.woff2',
     './assets/flags/br.png',
