@@ -21,12 +21,12 @@
     </style>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#000000">
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261222_1">
-    <link rel="stylesheet" href="./css/features.css?v=20261222_1">
-    <link rel="stylesheet" href="./css/desktop.css?v=20261222_1">
+    <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20261222_3">
+    <link rel="stylesheet" href="./css/features.css?v=20261222_3">
+    <link rel="stylesheet" href="./css/desktop.css?v=20261222_3">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -965,7 +965,7 @@ body.light .apple-tab-item.active {
     }
 }
     </style>
-    <link rel="stylesheet" href="./css/mobile.css?v=20261222_1">
+    <link rel="stylesheet" href="./css/mobile.css?v=20261222_3">
 </head>
 
 <body class="dark">
@@ -3264,10 +3264,10 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261222_1"></script>
-    <script defer src="./js/features.js?v=20261222_1"></script>
-    <script defer src="./js/extras.js?v=20261222_1"></script>
-    <script defer src="./js/native.js?v=20261222_1"></script>
+    <script defer src="./js/app.js?v=20261222_3"></script>
+    <script defer src="./js/features.js?v=20261222_3"></script>
+    <script defer src="./js/extras.js?v=20261222_3"></script>
+    <script defer src="./js/native.js?v=20261222_3"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';
@@ -3642,7 +3642,7 @@ body.light .apple-tab-item.active {
                 if (billsEl) {
                     var allCf = dxGetContasFixas();
                     var monthBills = allCf.filter(function(cf) {
-                        if (!cf || cf.deleted) return false;
+                        if (!cf || cf.deleted || cf.autoLaunch === 'income') return false;
                         var isInst = !!cf.isInstallment || (cf.dueMonth && cf.dueYear);
                         if (!isInst) return true;
                         return Number(cf.dueMonth) === selMonth && Number(cf.dueYear) === selYear;
@@ -3650,7 +3650,7 @@ body.light .apple-tab-item.active {
                     if (monthBills.length === 0) {
                         billsEl.innerHTML = '<div class="dx-empty"><p>Nenhuma conta cadastrada neste m\u00EAs.</p><button type="button" class="dx-empty-btn" onclick="showTab(\'contas-fixas\')">+ Cadastrar conta</button></div>';
                     } else {
-                        var pending = monthBills.filter(function(b) { return !b.paid; }).sort(function(a, b) { return (Number(a.dueDay) || 99) - (Number(b.dueDay) || 99); });
+                        var pending = monthBills.filter(function(b) { return !(window.cfPagaNoMes ? cfPagaNoMes(b, selectedYM) : b.paid); }).sort(function(a, b) { return (Number(a.dueDay) || 99) - (Number(b.dueDay) || 99); });
                         var paidCount = monthBills.length - pending.length;
                         var pendingTotal = pending.reduce(function(s, b) { return s + (Number(b.value) || 0); }, 0);
                         var pct = Math.round((paidCount / monthBills.length) * 100);

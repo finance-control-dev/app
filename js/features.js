@@ -232,7 +232,7 @@
         const top = activeTxs().filter(t => t.type === 'expense' && ymOf(t.date) === ym)
             .sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)).slice(0, 3);
         const topHtml = top.length ? `<div class="va-top"><div class="va-top-title">Maiores despesas</div>` +
-            top.map(t => `<div class="va-top-row"><span>${t.description || getCategoryLabel(t.category)}</span><strong>${money(t.value)}</strong></div>`).join('') +
+            top.map(t => `<div class="va-top-row"><span>${esc(plainText(t.description) || getCategoryLabel(t.category))}</span><strong>${money(t.value)}</strong></div>`).join('') +
             `</div>` : '';
         box.innerHTML = (items.length ? `<ul class="va-insights">${items.join('')}</ul>` : '') + topHtml;
     }
@@ -332,7 +332,9 @@
     function runRecurring() {
         if (!currentUser || !navigator.onLine || typeof contasFixas === 'undefined') return;
         const today = todayISO();
-        const ym = today.slice(0, 7);
+        // Mês passado também: quem não abriu o app no fim do mês não perde o lançamento.
+        for (const ym of [shiftYM(today.slice(0, 7), -1), today.slice(0, 7)]) {
+        if (ym < '2026-12') continue; // nada anterior a esta regra é criado agora
         const [y, m] = ym.split('-').map(Number);
         const lastDay = new Date(y, m, 0).getDate();
         for (const cf of contasFixas) {
@@ -367,6 +369,7 @@
             }).then(created => {
                 if (created) toast(`${cf.autoLaunch === 'income' ? 'Receita' : 'Conta'} lançada: ${String(cf.name).replace(/&amp;/g, '&')} (${money(cf.value)})`);
             }).catch(err => { attempted.delete(docId); console.warn('Recorrência não lançada:', err && err.code); });
+        }
         }
     }
 

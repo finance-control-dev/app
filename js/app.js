@@ -48,6 +48,7 @@
                 storagePromise = new Promise((resolve, reject) => {
                     if (firebase.storage) return resolve();
                     const sc = document.createElement('script');
+                    sc.crossOrigin = 'anonymous'; // permite guardar a cópia para uso sem internet
                     sc.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js';
                     sc.onload = resolve;
                     sc.onerror = () => { storagePromise = null; reject(new Error('Storage indisponível')); };
@@ -346,7 +347,7 @@
         function getTrashFromStorage() { try { var r = localStorage.getItem(trashStorageKey); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
         function saveTrashToStorage(a) { try { localStorage.setItem(trashStorageKey, JSON.stringify(a)); } catch (e) { } }
         function getActiveTransactions() { return transactions.filter(function (t) { return !t.deleted; }); }
-        function getTrashTransactions() { var fs = getTrashFromStorage(); var fm = transactions.filter(function (t) { return t.deleted === true || t.deleted === 'true' || t.deleted === 1; }); var seen = {}; var out = []; fs.forEach(function (t) { var k = String(t.id); if (!seen[k]) { seen[k] = true; out.push(t); } }); fm.forEach(function (t) { var k = String(t.id); if (!seen[k]) { seen[k] = true; out.push(t); } }); return out; }
+        function getTrashTransactions() { var uid = currentUser && currentUser.uid; var fs = getTrashFromStorage().filter(function (t) { return !t.uid || t.uid === uid; }); var fm = transactions.filter(function (t) { return !t.purged && (t.deleted === true || t.deleted === 'true' || t.deleted === 1); }); var seen = {}; var out = []; fs.forEach(function (t) { var k = String(t.id); if (!seen[k]) { seen[k] = true; out.push(t); } }); fm.forEach(function (t) { var k = String(t.id); if (!seen[k]) { seen[k] = true; out.push(t); } }); return out; }
 
                 const categories = { 'alimentacao': '\u{1F37D}\uFE0F Alimenta\u00E7\u00E3o', 'mercado': '\u{1F6D2} Mercado', 'combustivel': '\u26FD Combust\u00EDvel', 'manutencao_veiculo': '\u{1F527} Manuten\u00E7\u00E3o Ve\u00EDculo', 'transporte': '\u{1F697} Transporte', 'moradia': '\u{1F3E0} Moradia', 'saude': '\u{1F3E5} Sa\u00FAde', 'educacao': '\u{1F4DA} Educa\u00E7\u00E3o', 'lazer': '\u{1F3AE} Lazer', 'salario': '\u{1F4BC} Sal\u00E1rio', 'freelance': '\u{1F4BB} Freelance', 'investimentos': '\u{1F4C8} Investimentos', 'outros': '\u{1F4E6} Outros' };
         const categoryOrder = ['alimentacao', 'mercado', 'combustivel', 'manutencao_veiculo', 'transporte', 'moradia', 'saude', 'educacao', 'lazer', 'salario', 'freelance', 'investimentos', 'outros'];
@@ -364,15 +365,15 @@
             'pt-BR': {
                 logout: 'Sair', pageTitle: 'Vou anotar', appTitle: 'Finan\u00E7as', saveTransaction: 'Salvar Transa\u00E7\u00E3o', placeholderDescShort: 'Descrição da sua transação', menuNewTransaction: 'Nova Transa\u00E7\u00E3o', menuTransactions: 'Transa\u00E7\u00F5es', menuSearch: 'Buscar', menuCharts: 'Gr\u00E1fico', menuSummaries: 'Resumos', menuGoals: 'Metas', menuTrash: 'Lixeira', menuBackup: 'Backup', menuFixedAccounts: 'Contas Fixas', menuAbout: 'Sobre', menuContact: 'Contato', menu: 'Menu', allTransactions: 'Todas as Transa\u00E7\u00F5es', searchTransactions: 'Buscar Transa\u00E7\u00F5es', searchByName: 'Buscar por nome/descri\u00E7\u00E3o', category: 'Categoria', type: 'Tipo', monthYear: 'M\u00EAs/Ano', allCategories: 'Todas as categorias', allTypes: 'Todos os tipos', income: 'Receita', expense: 'Despesa', favorites: 'Favoritas', favoritesOnly: 'Apenas favoritas', search: 'Buscar', clearFilters: 'Limpar Filtros', exportResults: 'Exportar Resultados', searchResults: 'Resultados da Busca', transactionsFound: 'transa\u00E7\u00F5es encontradas', searchIncome: 'Receitas na Busca', searchExpense: 'Despesas na Busca', searchBalance: 'Saldo da Busca', noTransactionsFound: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros aplicados', newTransaction: 'Nova Transa\u00E7\u00E3o', date: 'Data', value: 'Valor (R$)', description: 'Descri\u00E7\u00E3o', selectCategory: 'Selecione uma categoria', placeholderDesc: 'Descreva a transa\u00E7\u00E3o...', favoriteTransaction: 'Favoritar esta transa\u00E7\u00E3o', clear: 'Limpar', clearAll: 'Limpar Tudo', gains: 'Ganhos', spending: 'Gastos', balance: 'Saldo', dailyTransactions: 'Transa\u00E7\u00F5es do Dia Selecionado', chartsTitle: 'Gr\u00E1ficos de Receitas e Despesas', period: 'Per\u00EDodo', month: 'M\u00EAs', week: 'Semana', year: 'Ano', monthSpecific: 'M\u00EAs espec\u00EDfico', weekSpecific: 'Semana espec\u00EDfica', yearSpecific: 'Ano espec\u00EDfico', last3Months: '\u00DAltimos 3 meses', last6Months: '\u00DAltimos 6 meses', customPeriod: 'Personalizado', dateRange: 'Intervalo de Datas', startDate: 'Data Inicial', endDate: 'Data Final', today: 'Hoje', groupBy: 'Agrupar por', view: 'Visualizar', incomeExpense: 'Receitas e Despesas', expenseOnly: 'Apenas Despesas', incomeOnly: 'Apenas Receitas', chartType: 'Tipo de gr\u00E1fico', pie: 'Pizza', bar: 'Barras', line: 'Linhas', dailySummary: 'Resumo Di\u00E1rio', weeklySummary: 'Resumo Semanal', monthlySummary: 'Resumo Mensal', yearlySummary: 'Resumo Anual', selectDay: 'Selecionar Dia', selectWeek: 'Selecionar Semana', selectMonth: 'Selecionar M\u00EAs', selectYear: 'Selecionar Ano', allMonths: 'Todos os meses', financialGoals: 'Metas Financeiras', newGoal: 'Nova Meta', emptyTrash: 'Esvaziar lixeira', trashInfo: 'Transa\u00E7\u00F5es exclu\u00EDdas podem ser restauradas ou removidas permanentemente.', backupExport: 'Backup e Exporta\u00E7\u00E3o', exportJson: 'Exportar JSON', importJson: 'Importar JSON', exportExcel: 'Exportar Excel', manualSync: 'Sincronizar na nuvem',
                 tabSearch: 'Buscar', tabCharts: 'Gráficos', tabNew: 'Lançar', tabSummaries: 'Resumos', tabMore: 'Mais', chartTypeDonut: 'Rosca', chartTypeBar: 'Barras', chartTypeLine: 'Tendência', chartTypeRadar: 'Radar', chartTypeStacked: 'Empilhado', cleanCacheBtn: 'Limpar Cache & Otimizar',
-                editTransaction: 'Editar Transa\u00E7\u00E3o', save: 'Salvar', cancel: 'Cancelar', addGoal: 'Nova Meta', goalDescription: 'Descri\u00E7\u00E3o da Meta', goalTarget: 'Valor da Meta (R$)', goalCurrent: 'Valor Atual (R$)', saveGoal: 'Salvar Meta', editGoal: 'Editar Meta', exportToExcel: 'Exportar para Excel', allRecords: 'Todos os registros', onlyIncome: 'Apenas ganhos', onlyExpense: 'Apenas gastos', calculator: 'Calculadora', edit: 'Editar', delete: 'Excluir', deletePermanent: 'Excluir permanentemente', moveToTrash: 'Mover esta transa\u00E7\u00E3o para a lixeira?', movedToTrash: 'Transa\u00E7\u00E3o movida para a lixeira.', deletePermanentConfirm: 'Excluir permanentemente? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmpty: 'A lixeira j\u00E1 est\u00E1 vazia.', emptyTrashConfirm: 'Excluir permanentemente as', trashEmptyConfirm: 'transa\u00E7\u00F5es) da lixeira? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmptied: 'Lixeira esvaziada.', noTrash: 'Nenhuma transa\u00E7\u00E3o na lixeira', fillGoalFields: 'Por favor, preencha os campos da meta!', currentNotGreater: 'O valor atual n\u00E3o pode ser maior que a meta!', goalAdded: 'Meta adicionada!', goalEdited: 'Meta editada!', deleteGoalConfirm: 'Tem certeza que deseja excluir esta meta?', goalDeleted: 'Meta exclu\u00EDda!', noGoals: 'Nenhuma meta cadastrada', restore: 'Restaurar', saveError: 'Erro ao salvar dados!', goalPlaceholder: 'Ex: Comprar um carro', noExport: 'Nenhuma transa\u00E7\u00E3o para exportar!', fillAllFields: 'Por favor, preencha todos os campos!', transactionAdded: 'Transa\u00E7\u00E3o adicionada com sucesso!', transactionEdited: 'Transa\u00E7\u00E3o editada!', transactionRestored: 'Transa\u00E7\u00E3o restaurada!', transactionDeletedPerm: 'Transa\u00E7\u00E3o exclu\u00EDda permanentemente.', noTransactionsPeriod: 'Nenhuma transa\u00E7\u00E3o para este per\u00EDodo', noTransactionsDay: 'Nenhuma transa\u00E7\u00E3o para este dia', noTransactionsFilters: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros!', exportSuccess: 'Exportado para Excel com sucesso!', exportError: 'Erro ao exportar para Excel!', importConfirm: 'Importar este arquivo ir\u00E1 substituir todos os dados atuais. Deseja continuar?', importSuccess: 'Dados importados com sucesso!', clearConfirm: '\u26A0\uFE0F ATEN\u00C7\u00C3O: Esta a\u00E7\u00E3o ir\u00E1 apagar TODOS os dados. Deseja continuar?', allDataCleared: 'Todos os dados foram apagados!', backupExported: 'Backup JSON exportado!', backupExportError: 'Erro ao exportar o backup!', loadError: 'Erro ao carregar dados!', fillGoalCorrect: 'Preencha os campos corretamente!', noTransactionsFoundShort: 'Nenhuma transa\u00E7\u00E3o encontrada', viewReceipt: 'Ver comprovante anexado', viewReceiptModalTitle: 'Comprovante Anexado', downloadReceipt: 'Baixar Comprovante', openInNewTab: 'Abrir em Nova Aba', close: 'Fechar', receiptDownloaded: 'Comprovante baixado com sucesso!', receiptLoading: 'Carregando comprovante...', fontSizeTitle: 'Tamanho do Texto', fontSmall: 'Pequeno', fontNormal: 'Padrão', fontMedium: 'Médio', fontLarge: 'Grande'
+                editTransaction: 'Editar Transa\u00E7\u00E3o', save: 'Salvar', cancel: 'Cancelar', addGoal: 'Nova Meta', goalDescription: 'Descri\u00E7\u00E3o da Meta', goalTarget: 'Valor da Meta (R$)', goalCurrent: 'Valor Atual (R$)', saveGoal: 'Salvar Meta', editGoal: 'Editar Meta', exportToExcel: 'Exportar para Excel', allRecords: 'Todos os registros', onlyIncome: 'Apenas ganhos', onlyExpense: 'Apenas gastos', calculator: 'Calculadora', edit: 'Editar', delete: 'Excluir', deletePermanent: 'Excluir permanentemente', moveToTrash: 'Mover esta transa\u00E7\u00E3o para a lixeira?', movedToTrash: 'Transa\u00E7\u00E3o movida para a lixeira.', deletePermanentConfirm: 'Excluir permanentemente? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmpty: 'A lixeira j\u00E1 est\u00E1 vazia.', emptyTrashConfirm: 'Excluir permanentemente as', trashEmptyConfirm: 'transa\u00E7\u00F5es) da lixeira? Esta a\u00E7\u00E3o n\u00E3o pode ser desfeita.', trashEmptied: 'Lixeira esvaziada.', noTrash: 'Nenhuma transa\u00E7\u00E3o na lixeira', fillGoalFields: 'Por favor, preencha os campos da meta!', currentNotGreater: 'O valor atual n\u00E3o pode ser maior que a meta!', goalAdded: 'Meta adicionada!', goalEdited: 'Meta editada!', deleteGoalConfirm: 'Tem certeza que deseja excluir esta meta?', goalDeleted: 'Meta exclu\u00EDda!', noGoals: 'Nenhuma meta cadastrada', restore: 'Restaurar', saveError: 'Erro ao salvar dados!', goalPlaceholder: 'Ex: Comprar um carro', noExport: 'Nenhuma transa\u00E7\u00E3o para exportar!', fillAllFields: 'Por favor, preencha todos os campos!', transactionAdded: 'Transa\u00E7\u00E3o adicionada com sucesso!', transactionEdited: 'Transa\u00E7\u00E3o editada!', transactionRestored: 'Transa\u00E7\u00E3o restaurada!', transactionDeletedPerm: 'Transa\u00E7\u00E3o exclu\u00EDda permanentemente.', noTransactionsPeriod: 'Nenhuma transa\u00E7\u00E3o para este per\u00EDodo', noTransactionsDay: 'Nenhuma transa\u00E7\u00E3o para este dia', noTransactionsFilters: 'Nenhuma transa\u00E7\u00E3o encontrada com os filtros!', exportSuccess: 'Exportado para Excel com sucesso!', exportError: 'Erro ao exportar para Excel!', importConfirm: 'Os itens do arquivo voltam como estavam. O que voc\u00EA criou depois continua no app. Deseja continuar?', importSuccess: 'Dados importados com sucesso!', clearConfirm: '\u26A0\uFE0F ATEN\u00C7\u00C3O: Esta a\u00E7\u00E3o ir\u00E1 apagar TODOS os dados. Deseja continuar?', allDataCleared: 'Todos os dados foram apagados!', backupExported: 'Backup JSON exportado!', backupExportError: 'Erro ao exportar o backup!', loadError: 'Erro ao carregar dados!', fillGoalCorrect: 'Preencha os campos corretamente!', noTransactionsFoundShort: 'Nenhuma transa\u00E7\u00E3o encontrada', viewReceipt: 'Ver comprovante anexado', viewReceiptModalTitle: 'Comprovante Anexado', downloadReceipt: 'Baixar Comprovante', openInNewTab: 'Abrir em Nova Aba', close: 'Fechar', receiptDownloaded: 'Comprovante baixado com sucesso!', receiptLoading: 'Carregando comprovante...', fontSizeTitle: 'Tamanho do Texto', fontSmall: 'Pequeno', fontNormal: 'Padrão', fontMedium: 'Médio', fontLarge: 'Grande'
             }, 'en': {
                 pageTitle: 'Financial Management - Pro', appTitle: 'Finances', saveTransaction: 'Save Transaction', placeholderDescShort: 'Transaction description', menuNewTransaction: 'New Transaction', menuTransactions: 'Transactions', menuSearch: 'Search', menuCharts: 'Charts', menuSummaries: 'Summaries', menuGoals: 'Goals', menuTrash: 'Trash', menuBackup: 'Backup', menuFixedAccounts: 'Fixed Expenses', menuAbout: 'About', menuContact: 'Contact', menu: 'Menu', allTransactions: 'All Transactions', searchTransactions: 'Search Transactions', searchByName: 'Search by description or name', category: 'Category', type: 'Type', monthYear: 'Month/Year', allCategories: 'All categories', allTypes: 'All types', income: 'Income', expense: 'Expense', favorites: 'Favorites', favoritesOnly: 'Favorites only', search: 'Search', clearFilters: 'Clear Filters', exportResults: 'Export Results', searchResults: 'Search Results', transactionsFound: 'transactions found', searchIncome: 'Search Income', searchExpense: 'Search Expenses', searchBalance: 'Search Balance', noTransactionsFound: 'No transactions found matching the applied filters', newTransaction: 'New Transaction', date: 'Date', value: 'Amount ($)', description: 'Description', selectCategory: 'Select a category', placeholderDesc: 'Enter transaction description...', favoriteTransaction: 'Add to favorites', clear: 'Clear', clearAll: 'Clear All', gains: 'Income', spending: 'Expenses', balance: 'Balance', dailyTransactions: 'Transactions for Selected Day', chartsTitle: 'Income & Expense Charts', period: 'Period', month: 'Month', week: 'Week', year: 'Year', monthSpecific: 'Specific month', weekSpecific: 'Specific week', yearSpecific: 'Specific year', last3Months: 'Last 3 months', last6Months: 'Last 6 months', customPeriod: 'Custom range', dateRange: 'Date Range', startDate: 'Start Date', endDate: 'End Date', today: 'Today', groupBy: 'Group by', view: 'View', incomeExpense: 'Income and Expenses', expenseOnly: 'Expenses only', incomeOnly: 'Income only', chartType: 'Chart type', logout: 'Log Out', pie: 'Pie', bar: 'Bar', line: 'Line', dailySummary: 'Daily Summary', weeklySummary: 'Weekly Summary', monthlySummary: 'Monthly Summary', yearlySummary: 'Yearly Summary', selectDay: 'Select Day', selectWeek: 'Select Week', selectMonth: 'Select Month', selectYear: 'Select Year', allMonths: 'All months', financialGoals: 'Financial Goals', newGoal: 'New Goal', emptyTrash: 'Empty Trash', trashInfo: 'Deleted transactions can be restored or permanently removed.', backupExport: 'Backup and Export', exportJson: 'Export JSON', importJson: 'Import JSON', exportExcel: 'Export to Excel', manualSync: 'Sync to Cloud',
                 tabSearch: 'Search', tabCharts: 'Charts', tabNew: 'New', tabSummaries: 'Summaries', tabMore: 'More', chartTypeDonut: 'Donut', chartTypeBar: 'Bars', chartTypeLine: 'Trend', chartTypeRadar: 'Radar', chartTypeStacked: 'Stacked', cleanCacheBtn: 'Clear Cache & Optimize',
-                editTransaction: 'Edit Transaction', save: 'Save', cancel: 'Cancel', addGoal: 'New Goal', goalDescription: 'Goal Description', goalTarget: 'Target Amount ($)', goalCurrent: 'Current Amount ($)', saveGoal: 'Save Goal', editGoal: 'Edit Goal', exportToExcel: 'Export to Excel', allRecords: 'All records', onlyIncome: 'Income only', onlyExpense: 'Expenses only', calculator: 'Calculator', edit: 'Edit', delete: 'Delete', deletePermanent: 'Delete permanently', moveToTrash: 'Move this transaction to trash?', movedToTrash: 'Transaction moved to trash.', deletePermanentConfirm: 'Delete permanently? This action cannot be undone.', trashEmpty: 'Trash is already empty.', emptyTrashConfirm: 'Permanently delete the', trashEmptyConfirm: 'transaction(s) from trash? This action cannot be undone.', trashEmptied: 'Trash emptied.', noTrash: 'No transactions in trash', fillGoalFields: 'Please fill in all goal fields.', currentNotGreater: 'Current amount cannot exceed the target amount.', goalAdded: 'Goal created successfully!', goalEdited: 'Goal updated successfully!', deleteGoalConfirm: 'Are you sure you want to delete this goal?', goalDeleted: 'Goal deleted.', noGoals: 'No goals found', restore: 'Restore', saveError: 'Error saving data.', goalPlaceholder: 'e.g. Buy a car', noExport: 'No transactions to export.', fillAllFields: 'Please fill in all fields.', transactionAdded: 'Transaction added successfully!', transactionEdited: 'Transaction updated successfully!', transactionRestored: 'Transaction restored successfully.', transactionDeletedPerm: 'Transaction permanently deleted.', noTransactionsPeriod: 'No transactions found for this period', noTransactionsDay: 'No transactions found for this day', noTransactionsFilters: 'No transactions found matching the filters.', exportSuccess: 'Exported to Excel successfully!', exportError: 'Error exporting to Excel.', importConfirm: 'Importing this file will replace all current data. Do you want to continue?', importSuccess: 'Data imported successfully!', clearConfirm: '\u26A0\uFE0F WARNING: This action will permanently erase ALL data. Do you want to continue?', allDataCleared: 'All data has been cleared.', backupExported: 'JSON backup exported successfully!', backupExportError: 'Error exporting backup.', loadError: 'Error loading data.', fillGoalCorrect: 'Please fill in the fields correctly.', noTransactionsFoundShort: 'No transactions found', viewReceipt: 'View attached receipt', viewReceiptModalTitle: 'Attached Receipt', downloadReceipt: 'Download Receipt', openInNewTab: 'Open in New Tab', close: 'Close', receiptDownloaded: 'Receipt downloaded successfully!', receiptLoading: 'Loading receipt...', fontSizeTitle: 'Text Size', fontSmall: 'Small', fontNormal: 'Default', fontMedium: 'Medium', fontLarge: 'Large'
+                editTransaction: 'Edit Transaction', save: 'Save', cancel: 'Cancel', addGoal: 'New Goal', goalDescription: 'Goal Description', goalTarget: 'Target Amount ($)', goalCurrent: 'Current Amount ($)', saveGoal: 'Save Goal', editGoal: 'Edit Goal', exportToExcel: 'Export to Excel', allRecords: 'All records', onlyIncome: 'Income only', onlyExpense: 'Expenses only', calculator: 'Calculator', edit: 'Edit', delete: 'Delete', deletePermanent: 'Delete permanently', moveToTrash: 'Move this transaction to trash?', movedToTrash: 'Transaction moved to trash.', deletePermanentConfirm: 'Delete permanently? This action cannot be undone.', trashEmpty: 'Trash is already empty.', emptyTrashConfirm: 'Permanently delete the', trashEmptyConfirm: 'transaction(s) from trash? This action cannot be undone.', trashEmptied: 'Trash emptied.', noTrash: 'No transactions in trash', fillGoalFields: 'Please fill in all goal fields.', currentNotGreater: 'Current amount cannot exceed the target amount.', goalAdded: 'Goal created successfully!', goalEdited: 'Goal updated successfully!', deleteGoalConfirm: 'Are you sure you want to delete this goal?', goalDeleted: 'Goal deleted.', noGoals: 'No goals found', restore: 'Restore', saveError: 'Error saving data.', goalPlaceholder: 'e.g. Buy a car', noExport: 'No transactions to export.', fillAllFields: 'Please fill in all fields.', transactionAdded: 'Transaction added successfully!', transactionEdited: 'Transaction updated successfully!', transactionRestored: 'Transaction restored successfully.', transactionDeletedPerm: 'Transaction permanently deleted.', noTransactionsPeriod: 'No transactions found for this period', noTransactionsDay: 'No transactions found for this day', noTransactionsFilters: 'No transactions found matching the filters.', exportSuccess: 'Exported to Excel successfully!', exportError: 'Error exporting to Excel.', importConfirm: 'Items in the file will be restored as they were. Anything you created later stays. Do you want to continue?', importSuccess: 'Data imported successfully!', clearConfirm: '\u26A0\uFE0F WARNING: This action will permanently erase ALL data. Do you want to continue?', allDataCleared: 'All data has been cleared.', backupExported: 'JSON backup exported successfully!', backupExportError: 'Error exporting backup.', loadError: 'Error loading data.', fillGoalCorrect: 'Please fill in the fields correctly.', noTransactionsFoundShort: 'No transactions found', viewReceipt: 'View attached receipt', viewReceiptModalTitle: 'Attached Receipt', downloadReceipt: 'Download Receipt', openInNewTab: 'Open in New Tab', close: 'Close', receiptDownloaded: 'Receipt downloaded successfully!', receiptLoading: 'Loading receipt...', fontSizeTitle: 'Text Size', fontSmall: 'Small', fontNormal: 'Default', fontMedium: 'Medium', fontLarge: 'Large'
             }, 'es': {
                 logout: 'Cerrar sesi\u00F3n', pageTitle: 'Control Financiero Avanzado', appTitle: 'Finanzas', saveTransaction: 'Guardar Transacci\u00F3n', placeholderDescShort: 'Descripci\u00F3n de la transacci\u00F3n', menuNewTransaction: 'Nueva Transacci\u00F3n', menuTransactions: 'Transacciones', menuSearch: 'Buscar', menuCharts: 'Gr\u00E1ficos', menuSummaries: 'Res\u00FAmenes', menuGoals: 'Metas', menuTrash: 'Papelera', menuBackup: 'Copia de Seguridad', menuFixedAccounts: 'Cuentas Fijas', menuAbout: 'Acerca de', menuContact: 'Contacto', menu: 'Men\u00FA', allTransactions: 'Todas las Transacciones', searchTransactions: 'Buscar Transacciones', searchByName: 'Buscar por nombre o descripci\u00F3n', category: 'Categor\u00EDa', type: 'Tipo', monthYear: 'Mes/A\u00F1o', allCategories: 'Todas las categor\u00EDas', allTypes: 'Todos os tipos', income: 'Ingreso', expense: 'Gasto', favorites: 'Favoritas', favoritesOnly: 'Solo favoritas', search: 'Buscar', clearFilters: 'Limpiar Filtros', exportResults: 'Exportar Resultados', searchResults: 'Resultados de la B\u00FAsqueda', transactionsFound: 'transacciones encontradas', searchIncome: 'Ingresos en B\u00FAsqueda', searchExpense: 'Gastos en B\u00FAsqueda', searchBalance: 'Saldo de B\u00FAsqueda', noTransactionsFound: 'Ninguna transacci\u00F3n encontrada con los filtros aplicados', newTransaction: 'Nueva Transacci\u00F3n', date: 'Fecha', value: 'Importe (R$)', description: 'Descripci\u00F3n', selectCategory: 'Selecciona una categor\u00EDa', placeholderDesc: 'Describe la transacci\u00F3n...', favoriteTransaction: 'A\u00F1adir a favoritas', clear: 'Limpiar', clearAll: 'Limpiar Todo', gains: 'Ingresos', spending: 'Gastos', balance: 'Saldo', dailyTransactions: 'Transacciones del D\u00EDa Seleccionado', chartsTitle: 'Gr\u00E1ficos de Ingresos y Gastos', period: 'Per\u00EDodo', month: 'Mes', week: 'Semana', year: 'A\u00F1o', monthSpecific: 'Mes espec\u00EDfico', weekSpecific: 'Semana espec\u00EDfica', yearSpecific: 'A\u00F1o espec\u00EDfico', last3Months: '\u00DAltimos 3 meses', last6Months: '\u00DAltimos 6 meses', customPeriod: 'Per\u00EDodo personalizado', dateRange: 'Rango de Fechas', startDate: 'Fecha Inicial', endDate: 'Fecha Final', today: 'Hoy', groupBy: 'Agrupar por', view: 'Visualizar', incomeExpense: 'Ingresos y Gastos', expenseOnly: 'Solo Gastos', incomeOnly: 'Solo Ingresos', chartType: 'Tipo de gr\u00E1fico', pie: 'Circular', bar: 'Barras', line: 'L\u00EDneas', dailySummary: 'Resumen Diario', weeklySummary: 'Resumen Semanal', monthlySummary: 'Resumen Mensual', yearlySummary: 'Resumen Anual', selectDay: 'Seleccionar D\u00EDa', selectWeek: 'Seleccionar Semana', selectMonth: 'Seleccionar Mes', selectYear: 'Seleccionar A\u00F1o', allMonths: 'Todos os meses', financialGoals: 'Metas Financieras', newGoal: 'Nueva Meta', emptyTrash: 'Vaciar papelera', trashInfo: 'Las transacciones eliminadas pueden restaurarse o eliminarse permanentemente.', backupExport: 'Copia de Seguridad y Exportaci\u00F3n', exportJson: 'Exportar JSON', importJson: 'Importar JSON', exportExcel: 'Exportar a Excel', manualSync: 'Sincronizar en la nube',
                 tabSearch: 'Buscar', tabCharts: 'Gráficos', tabNew: 'Nuevo', tabSummaries: 'Resúmenes', tabMore: 'Más', chartTypeDonut: 'Rosca', chartTypeBar: 'Barras', chartTypeLine: 'Tendencia', chartTypeRadar: 'Radar', chartTypeStacked: 'Apilado', cleanCacheBtn: 'Limpiar Caché y Optimizar',
-                editTransaction: 'Editar Transacci\u00F3n', save: 'Guardar', cancel: 'Cancelar', addGoal: 'Nueva Meta', goalDescription: 'Descripci\u00F3n de la Meta', goalTarget: 'Importe de la Meta (R$)', goalCurrent: 'Importe Actual (R$)', saveGoal: 'Guardar Meta', editGoal: 'Editar Meta', exportToExcel: 'Exportar a Excel', allRecords: 'Todos los registros', onlyIncome: 'Solo ingresos', onlyExpense: 'Solo gastos', calculator: 'Calculadora', edit: 'Editar', delete: 'Eliminar', deletePermanent: 'Eliminar permanentemente', moveToTrash: '\u00BFMover esta transacci\u00F3n a la papelera?', movedToTrash: 'Transacci\u00F3n movida a la papelera.', deletePermanentConfirm: '\u00BFEliminar permanentemente? Esta acci\u00F3n no se puede deshacer.', trashEmpty: 'La papelera ya est\u00E1 vac\u00EDa.', emptyTrashConfirm: '\u00BFEliminar permanentemente las', trashEmptyConfirm: 'transacciones de la papelera? Esta acci\u00F3n no se puede deshacer.', trashEmptied: 'Papelera vaciada.', noTrash: 'Ninguna transacci\u00F3n en la papelera', fillGoalFields: '\u00A1Por favor, completa los campos de la meta!', currentNotGreater: '\u00A1El importe actual no puede superar la meta!', goalAdded: '\u00A1Meta creada con \u00E9xito!', goalEdited: '\u00A1Meta actualizada con \u00E9xito!', deleteGoalConfirm: '\u00BFEst\u00E1s seguro de que deseas eliminar esta meta?', goalDeleted: '\u00A1Meta eliminada!', noGoals: 'Ninguna meta registrada', restore: 'Restaurar', saveError: '\u00A1Error al guardar datos!', goalPlaceholder: 'Ej: Comprar un coche', noExport: '\u00A1Ninguna transacci\u00F3n para exportar!', fillAllFields: '\u00A1Por favor, completa todos los campos!', transactionAdded: '\u00A1Transacci\u00F3n a\u00F1adida con \u00E9xito!', transactionEdited: '\u00A1Transacci\u00F3n actualizada con \u00E9xito!', transactionRestored: '\u00A1Transacci\u00F3n restaurada!', transactionDeletedPerm: 'Transacci\u00F3n eliminada permanentemente.', noTransactionsPeriod: 'Ninguna transacci\u00F3n para este per\u00EDodo', noTransactionsDay: 'Ninguna transacci\u00F3n para este d\u00EDa', noTransactionsFilters: '\u00A1Ninguna transacci\u00F3n encontrada con los filtros!', exportSuccess: '\u00A1Exportado a Excel con \u00E9xito!', exportError: '\u00A1Error al exportar a Excel!', importConfirm: 'Importar este archivo reemplazar\u00E1 todos los datos actuales. \u00BFDeseas continuar?', importSuccess: '\u00A1Datos importados con \u00E9xito!', clearConfirm: '\u26A0\uFE0F ATENCI\u00D3N: Esta acci\u00F3n borrar\u00E1 TODOS los datos. \u00BFDeseas continuar?', allDataCleared: '\u00A1Todos los datos han sido borrados!', backupExported: '\u00A1Copia de seguridad JSON exportada!', backupExportError: '\u00A1Error al exportar la copia de seguridad!', loadError: '\u00A1Error al cargar datos!', fillGoalCorrect: '\u00A1Completa los campos correctamente!', noTransactionsFoundShort: 'Ninguna transacci\u00F3n encontrada', viewReceipt: 'Ver comprobante adjunto', viewReceiptModalTitle: 'Comprobante Adjunto', downloadReceipt: 'Descargar Comprobante', openInNewTab: 'Abrir en Nueva Pesta\u00F1a', close: 'Cerrar', receiptDownloaded: '\u00A1Comprobante descargado con \u00E9xito!', receiptLoading: 'Cargando comprobante...', fontSizeTitle: 'Tama\u00F1o del Texto', fontSmall: 'Peque\u00F1o', fontNormal: 'Normal', fontMedium: 'Medio', fontLarge: 'Grande'
+                editTransaction: 'Editar Transacci\u00F3n', save: 'Guardar', cancel: 'Cancelar', addGoal: 'Nueva Meta', goalDescription: 'Descripci\u00F3n de la Meta', goalTarget: 'Importe de la Meta (R$)', goalCurrent: 'Importe Actual (R$)', saveGoal: 'Guardar Meta', editGoal: 'Editar Meta', exportToExcel: 'Exportar a Excel', allRecords: 'Todos los registros', onlyIncome: 'Solo ingresos', onlyExpense: 'Solo gastos', calculator: 'Calculadora', edit: 'Editar', delete: 'Eliminar', deletePermanent: 'Eliminar permanentemente', moveToTrash: '\u00BFMover esta transacci\u00F3n a la papelera?', movedToTrash: 'Transacci\u00F3n movida a la papelera.', deletePermanentConfirm: '\u00BFEliminar permanentemente? Esta acci\u00F3n no se puede deshacer.', trashEmpty: 'La papelera ya est\u00E1 vac\u00EDa.', emptyTrashConfirm: '\u00BFEliminar permanentemente las', trashEmptyConfirm: 'transacciones de la papelera? Esta acci\u00F3n no se puede deshacer.', trashEmptied: 'Papelera vaciada.', noTrash: 'Ninguna transacci\u00F3n en la papelera', fillGoalFields: '\u00A1Por favor, completa los campos de la meta!', currentNotGreater: '\u00A1El importe actual no puede superar la meta!', goalAdded: '\u00A1Meta creada con \u00E9xito!', goalEdited: '\u00A1Meta actualizada con \u00E9xito!', deleteGoalConfirm: '\u00BFEst\u00E1s seguro de que deseas eliminar esta meta?', goalDeleted: '\u00A1Meta eliminada!', noGoals: 'Ninguna meta registrada', restore: 'Restaurar', saveError: '\u00A1Error al guardar datos!', goalPlaceholder: 'Ej: Comprar un coche', noExport: '\u00A1Ninguna transacci\u00F3n para exportar!', fillAllFields: '\u00A1Por favor, completa todos los campos!', transactionAdded: '\u00A1Transacci\u00F3n a\u00F1adida con \u00E9xito!', transactionEdited: '\u00A1Transacci\u00F3n actualizada con \u00E9xito!', transactionRestored: '\u00A1Transacci\u00F3n restaurada!', transactionDeletedPerm: 'Transacci\u00F3n eliminada permanentemente.', noTransactionsPeriod: 'Ninguna transacci\u00F3n para este per\u00EDodo', noTransactionsDay: 'Ninguna transacci\u00F3n para este d\u00EDa', noTransactionsFilters: '\u00A1Ninguna transacci\u00F3n encontrada con los filtros!', exportSuccess: '\u00A1Exportado a Excel con \u00E9xito!', exportError: '\u00A1Error al exportar a Excel!', importConfirm: 'Los elementos del archivo volver\u00E1n como estaban. Lo que creaste despu\u00E9s permanece. \u00BFDeseas continuar?', importSuccess: '\u00A1Datos importados con \u00E9xito!', clearConfirm: '\u26A0\uFE0F ATENCI\u00D3N: Esta acci\u00F3n borrar\u00E1 TODOS los datos. \u00BFDeseas continuar?', allDataCleared: '\u00A1Todos los datos han sido borrados!', backupExported: '\u00A1Copia de seguridad JSON exportada!', backupExportError: '\u00A1Error al exportar la copia de seguridad!', loadError: '\u00A1Error al cargar datos!', fillGoalCorrect: '\u00A1Completa los campos correctamente!', noTransactionsFoundShort: 'Ninguna transacci\u00F3n encontrada', viewReceipt: 'Ver comprobante adjunto', viewReceiptModalTitle: 'Comprobante Adjunto', downloadReceipt: 'Descargar Comprobante', openInNewTab: 'Abrir en Nueva Pesta\u00F1a', close: 'Cerrar', receiptDownloaded: '\u00A1Comprobante descargado con \u00E9xito!', receiptLoading: 'Cargando comprobante...', fontSizeTitle: 'Tama\u00F1o del Texto', fontSmall: 'Peque\u00F1o', fontNormal: 'Normal', fontMedium: 'Medio', fontLarge: 'Grande'
             }
         };
 
@@ -849,10 +850,20 @@
             d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
             const ys = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
             const wn = Math.ceil((((d - ys) / 86400000) + 1) / 7);
-            wi.value = `${y}-W${String(wn).padStart(2, '0')}`;
+            wi.value = `${d.getUTCFullYear()}-W${String(wn).padStart(2, '0')}`;
         }
 
 
+        // Sem internet o Firestore grava no aparelho, mas só avisa quando o servidor responde. Aqui a tela segue
+        // na hora (ou após 5 s com sinal ruim), para ninguém salvar duas vezes; erro tardio ainda é mostrado.
+        function semEsperarRede(gravacao) {
+            let seguiu = false;
+            const aviso = gravacao.catch(e => {
+                if (seguiu) { console.error('Gravação recusada:', e); showNotification('Um lançamento não foi aceito pelo servidor. Confira a lista.', 'error'); return; }
+                throw e;
+            });
+            return Promise.race([aviso, new Promise(ok => setTimeout(() => { seguiu = true; ok(); }, navigator.onLine ? 5000 : 0))]);
+        }
         function addTransaction(type) {
             if (!currentUser) {
                 showNotification("Faça login para salvar", "error");
@@ -897,7 +908,7 @@
             const currentTime = `${h}:${min}`;
 
             // Add directly to Firestore
-            db.collection('transactions').add({
+            return semEsperarRede(db.collection('transactions').add({
                 userId: currentUser.uid,
                 type: type,
                 date: d,
@@ -908,7 +919,7 @@
                 favorite: !!f,
                 createdAt: new Date().toISOString(),
                 deleted: false
-            }).then(() => {
+            })).then(() => {
                 showNotification(t('transactionAdded'), 'success');
                 clearTransactionForm();
             }).catch(error => {
@@ -1115,7 +1126,7 @@
             const updateData = {
                 type: type,
                 date: d,
-                value: v,
+                value: Math.round(v * 100) / 100,
                 category: c,
                 description: desc,
                 favorite: !!f,
@@ -1175,7 +1186,7 @@
                     updateData.receiptPath = firebase.firestore.FieldValue.delete();
                 }
 
-                await docRef.update(updateData);
+                await semEsperarRede(docRef.update(updateData));
                 showNotification(t('transactionEdited'), 'success');
                 closeModal('editTransactionModal');
             } catch (error) {
@@ -1220,9 +1231,24 @@
                 showNotification("Erro ao restaurar item", "error");
             });
         }
+        // O recorrente deixa só uma marca vazia: sem ela, a conta seria lançada de novo no mesmo mês.
+        function apagarDeVez(batch, id) {
+            const ref = db.collection('transactions').doc(String(id));
+            if (!String(id).startsWith('auto_')) return batch ? batch.delete(ref) : ref.delete();
+            const marca = { userId: currentUser.uid, type: 'expense', value: 0, date: '', category: 'outros', description: '', deleted: true, purged: true };
+            return batch ? batch.set(ref, marca) : ref.set(marca);
+        }
+        // O Firestore aceita até 500 operações por vez.
+        async function emLotes(itens, aplicar) {
+            for (let i = 0; i < itens.length; i += 400) {
+                const batch = db.batch();
+                itens.slice(i, i + 400).forEach(item => aplicar(batch, item));
+                await batch.commit();
+            }
+        }
         function deletePermanently(id) {
             if (confirm(t('deletePermanentConfirm'))) {
-                db.collection('transactions').doc(id).delete()
+                apagarDeVez(null, id)
                     .then(() => {
                         showNotification(t('transactionDeletedPerm'), 'warning');
                     }).catch(error => {
@@ -1238,12 +1264,10 @@
                 return;
             }
             if (confirm(t('emptyTrashConfirm') + ' ' + trashItems.length + ' ' + t('trashEmptyConfirm'))) {
-                const batch = db.batch();
-                trashItems.forEach(tx => {
-                    const ref = db.collection('transactions').doc(tx.id);
-                    batch.delete(ref);
-                });
-                batch.commit().then(() => {
+                // Conta fixa fica só na lixeira do aparelho; pedir a exclusão dela ao servidor fazia tudo falhar.
+                emLotes(trashItems.filter(tx => !tx.isCF), (batch, tx) => apagarDeVez(batch, tx.id)).then(() => {
+                    saveTrashToStorage(getTrashFromStorage().filter(tx => tx.uid && tx.uid !== currentUser.uid));
+                    updateTrashList();
                     showNotification(t('trashEmptied'), 'warning');
                 }).catch(error => {
                     console.error("Erro ao esvaziar lixeira: ", error);
@@ -1293,7 +1317,10 @@
         function restoreContaFixaFromTrash(trashId, txData) {
             if (!currentUser) { showNotification('Faça login para restaurar', 'error'); return; }
             var data = typeof txData === 'string' ? JSON.parse(txData) : txData;
-            db.collection('contasFixas').add({
+            // Volta como era (vencimento, parcela, lançamento automático); itens antigos da lixeira só têm o básico.
+            var original = data.cf ? Object.assign({}, data.cf) : null;
+            if (original) delete original.id;
+            db.collection('contasFixas').add(original ? Object.assign(original, { userId: currentUser.uid }) : {
                 userId: currentUser.uid,
                 name: (data.description || '').replace(' (Conta Fixa)', ''),
                 value: data.value || 0,
@@ -1352,14 +1379,14 @@
                 return;
             }
 
-            db.collection('goals').add({
+            semEsperarRede(db.collection('goals').add({
                 userId: currentUser.uid,
                 description: plainText(d),
                 target: tg,
                 current: c,
-                order: goals.length,
+                order: goals.reduce((m, g) => Math.max(m, (g.order || 0) + 1), 0),
                 createdAt: new Date().toISOString()
-            }).then(() => {
+            })).then(() => {
                 showNotification(t('goalAdded'), 'success');
                 closeModal('addGoalModal');
                 document.getElementById('addGoalForm').reset();
@@ -1394,12 +1421,12 @@
                 return;
             }
 
-            db.collection('goals').doc(editingGoalId).update({
+            semEsperarRede(db.collection('goals').doc(editingGoalId).update({
                 description: plainText(d),
                 target: tg,
                 current: c,
                 userId: currentUser.uid
-            }).then(() => {
+            })).then(() => {
                 showNotification(t('goalEdited'), 'success');
                 closeModal('editGoalModal');
             }).catch(e => {
@@ -1420,12 +1447,9 @@
             const ni = i + dir;
             if (ni < 0 || ni >= sortedGoals.length) return;
 
-            const goalA = sortedGoals[i];
-            const goalB = sortedGoals[ni];
-
+            sortedGoals.splice(ni, 0, sortedGoals.splice(i, 1)[0]);
             const batch = db.batch();
-            batch.update(db.collection('goals').doc(String(goalA.id)), { order: goalB.order });
-            batch.update(db.collection('goals').doc(String(goalB.id)), { order: goalA.order });
+            sortedGoals.forEach((g, pos) => { if (g.order !== pos) batch.update(db.collection('goals').doc(String(g.id)), { order: pos }); });
 
             batch.commit().catch(e => console.error("Erro ao mover:", e));
         }
@@ -1930,7 +1954,10 @@
         });
 
         function saveNewTransaction() {
-            addTransaction(currentTransactionType);
+            const btn = document.getElementById('btnSaveTransaction');
+            if (btn && btn.disabled) return;
+            if (btn) btn.disabled = true; // evita lançar duas vezes com toque duplo
+            Promise.resolve(addTransaction(currentTransactionType)).catch(() => {}).then(() => { if (btn) btn.disabled = false; });
         }
 
         let isHeaderBalanceVisible = localStorage.getItem('headerBalanceVisible') !== 'false';
@@ -1941,17 +1968,25 @@
             updateHeaderBalance();
         }
 
+        // Quanto entrou e saiu desde que o saldo foi informado. Só conta o que já venceu: parcela futura do cartão
+        // desconta no mês dela. Extrato importado de antes do saldo não conta, porque o saldo já o inclui.
+        function movimentoDesdeSaldo(cutoff) {
+            const hoje = getTodayInBrasiliaISO();
+            const ms = new Date(cutoff).getTime();
+            const diaDoSaldo = new Date(ms - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+            const centavos = getActiveTransactions().reduce((s, tx) => {
+                if (!tx.date || tx.date > hoje) return s;
+                const criado = tx.createdAt ? new Date(tx.createdAt).getTime() : 0;
+                const conta = criado >= ms ? !(tx.source === 'importacao' && tx.date <= diaDoSaldo) : tx.date > diaDoSaldo;
+                return conta ? s + (tx.type === 'income' ? 1 : -1) * Math.round((Number(tx.value) || 0) * 100) : s;
+            }, 0);
+            return centavos / 100;
+        }
+
         function updateHeaderBalance() {
             let netTransactions = 0;
             if (typeof cfBalanceSavedAt !== 'undefined' && cfBalanceSavedAt) {
-                const cutoff = cfBalanceSavedAt;
-                const txAfterSave = getActiveTransactions().filter(tx => {
-                    const txTime = tx.createdAt || (tx.date ? tx.date + 'T00:00:00.000Z' : null);
-                    return txTime && txTime >= cutoff;
-                });
-                const totalIncome = txAfterSave.filter(tx => tx.type === 'income').reduce((s, tx) => s + (tx.value || 0), 0);
-                const totalExpense = txAfterSave.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (tx.value || 0), 0);
-                netTransactions = totalIncome - totalExpense;
+                netTransactions = movimentoDesdeSaldo(cfBalanceSavedAt);
             }
             const effectiveBalance = (typeof cfBalance !== 'undefined' ? cfBalance : 0) + netTransactions;
 
@@ -2075,7 +2110,7 @@
         // Usar a função saveData() com isolamento por userId (linha ~4040)
         // REMOVIDO: função loadData() antiga duplicada
         // Usar a função loadData() com isolamento por userId (linha ~4060)
-        function exportData() { try { const d = { transactions: transactions, goals: goals }; const ds = JSON.stringify(d, null, 2); const b = new Blob([ds], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = `backup-financeiro-${getTodayInBrasiliaISO()}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); showNotification(t('backupExported'), 'success'); } catch (e) { showNotification(t('backupExportError'), 'error'); } }
+        function exportData() { try { const d = { transactions: transactions, goals: goals, contasFixas: contasFixas }; const ds = JSON.stringify(d, null, 2); const b = new Blob([ds], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = `backup-financeiro-${getTodayInBrasiliaISO()}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); showNotification(t('backupExported'), 'success'); } catch (e) { showNotification(t('backupExportError'), 'error'); } }
         function importData(ev) {
             const f = ev.target.files[0];
             if (!f) return;
@@ -2088,36 +2123,34 @@
 
                     if (confirm(t('importConfirm'))) {
                         showNotification('Iniciando importação...', 'info');
-                        const batch = db.batch();
-                        let count = 0;
+                        const itens = [];
+                        // Da mesma conta: volta no mesmo lugar, sem duplicar. De outra conta: entra como novo.
+                        const destino = (col, x) => { const mesmo = x.id && x.userId === currentUser.uid; return mesmo ? db.collection(col).doc(String(x.id)) : db.collection(col).doc(); };
+                        const limpo = v => String(v || '').replace(/[<>"'`]/g, '').slice(0, 50);
 
                         d.transactions.forEach(t => {
-                            const ref = db.collection('transactions').doc();
+                            const ref = destino('transactions', t);
                             // Sanitize and ensure userId
-                            const tx = { ...t, userId: currentUser.uid, deleted: t.deleted || false };
+                            const tx = { ...t, userId: currentUser.uid, deleted: t.deleted || false, type: t.type === 'income' ? 'income' : 'expense', value: Number(t.value) || 0, category: limpo(t.category) || 'outros' };
                             delete tx.id; // Let Firestore generate ID or use new ID
-                            batch.set(ref, tx);
-                            count++;
+                            itens.push([ref, tx]);
                         });
 
                         if (d.goals && Array.isArray(d.goals)) {
                             d.goals.forEach(g => {
-                                const ref = db.collection('goals').doc();
+                                const ref = destino('goals', g);
                                 const goal = { ...g, userId: currentUser.uid };
                                 delete goal.id;
-                                batch.set(ref, goal);
-                                count++;
+                                itens.push([ref, goal]);
                             });
                         }
+                        (Array.isArray(d.contasFixas) ? d.contasFixas : []).forEach(c => {
+                            const conta = { ...c, userId: currentUser.uid, category: limpo(c.category), value: Number(c.value) || 0 };
+                            delete conta.id;
+                            itens.push([destino('contasFixas', c), conta]);
+                        });
 
-                        // Commit batch (note: limit is 500 ops, simple implementation assumes < 500 for now)
-                        // For production, should implement chunking
-                        if (count > 490) {
-                            showNotification('Muitos itens para importar de uma vez. Importe arquivos menores.', 'error');
-                            return;
-                        }
-
-                        await batch.commit();
+                        await emLotes(itens, (batch, [ref, dados]) => batch.set(ref, dados));
                         showNotification(t('importSuccess'), 'success');
                     }
                 } catch (err) {
@@ -2133,32 +2166,13 @@
             if (confirm(t('clearConfirm'))) {
                 if (!currentUser) return;
 
-                const batch = db.batch();
-                let count = 0;
-
-                transactions.forEach(t => {
-                    batch.delete(db.collection('transactions').doc(t.id));
-                    count++;
-                });
-
-                goals.forEach(g => {
-                    batch.delete(db.collection('goals').doc(g.id));
-                    count++;
-                });
-
-                if (count === 0) {
+                const itens = [...transactions.map(t => ['transactions', t.id]), ...goals.map(g => ['goals', g.id])];
+                if (itens.length === 0) {
                     showNotification(t('allDataCleared'), 'warning');
                     return;
                 }
 
-                if (count > 490) {
-                    // Fallback for large deletion: just delete one by one or warn
-                    // ideally use Promise.all with chunked deletes
-                    // Simple implementation:
-                    console.warn("Too many items to batch delete, deleting individually via batch chunks not implemented yet.");
-                }
-
-                batch.commit().then(() => {
+                emLotes(itens, (batch, [col, id]) => (col === 'transactions' ? apagarDeVez(batch, id) : batch.delete(db.collection(col).doc(id)))).then(() => {
                     showNotification(t('allDataCleared'), 'warning');
                 }).catch(e => {
                     console.error("Erro ao limpar dados:", e);
@@ -3122,7 +3136,7 @@
             }
             calcUpdateDisplay();
         }
-        function calcEquals() { var de = document.getElementById('calcDisplay'); var s = (de && de.value) ? de.value : calcDisplayStr; if (!s || s === '') return; var nm = String(s).replace(/\u00D7/g, '*').replace(/\u2212/g, '-').trim(); var p = nm.split(/([+\-*/])/); if (p.length < 3) return; var a = parseFloat(p[0]); var op = p[1]; var b = parseFloat(p[2]); if (isNaN(a)) return; if (isNaN(b)) b = 0; var r; if (op === '+') r = a + b; else if (op === '-') r = a - b; else if (op === '*') r = a * b; else if (op === '/') r = b === 0 ? 0 : a / b; else return; r = Math.round(r * 1e10) / 1e10; calcDisplayStr = String(r).length > CALC_MAX_DIGITS ? String(Number(r).toExponential(6)) : String(r); calcPrev = null; calcOp = null; calcUpdateDisplay(); }
+        function calcEquals() { var de = document.getElementById('calcDisplay'); var s = (de && de.value) ? de.value : calcDisplayStr; if (!s || s === '') return; var nm = String(s).replace(/\u00D7/g, '*').replace(/\u2212/g, '-').trim(); var p = nm.match(/^(-?[\d.]+(?:e[+-]?\d+)?)([+\-*/])(-?[\d.]*(?:e[+-]?\d+)?)$/i); if (!p) return; var a = parseFloat(p[1]); var op = p[2]; var b = parseFloat(p[3]); if (isNaN(a)) return; if (isNaN(b)) b = 0; var r; if (op === '+') r = a + b; else if (op === '-') r = a - b; else if (op === '*') r = a * b; else if (op === '/') r = b === 0 ? 0 : a / b; else return; r = Math.round(r * 1e10) / 1e10; calcDisplayStr = String(r).length > CALC_MAX_DIGITS ? String(Number(r).toExponential(6)) : String(r); calcPrev = null; calcOp = null; calcUpdateDisplay(); }
 
         /* --- New Transaction Type & Value Logic --- */
         // let currentTransactionType = 'income'; // DUPLICADO DESATIVADO
@@ -3332,12 +3346,12 @@
             localStorage.setItem('cfBalance_' + currentUser.uid, v);
             localStorage.setItem('cfBalanceSavedAt_' + currentUser.uid, savedAt);
             // Save to Firestore (sync across devices)
-            db.collection('userSettings').doc(currentUser.uid).set({
+            semEsperarRede(db.collection('userSettings').doc(currentUser.uid).set({
                 userId: currentUser.uid,
                 cfBalance: v,
                 cfBalanceSavedAt: savedAt,
                 updatedAt: savedAt
-            }, { merge: true })
+            }, { merge: true }))
                 .then(() => {
                     showNotification('Saldo salvo na nuvem! ✅', 'success');
                     inp.value = '';
@@ -3371,15 +3385,17 @@
             if (unsubscribeUserSettings) unsubscribeUserSettings();
             unsubscribeUserSettings = db.collection('userSettings').doc(user.uid)
                 .onSnapshot(doc => {
-                    if (doc.exists && doc.data().cfBalance !== undefined) {
+                    if (doc.exists) {
                         const data = doc.data();
+                        const temSaldo = data.cfBalance !== undefined;
                         const remoteBalance = parseFloat(data.cfBalance) || 0;
-                        const remoteSavedAt = data.cfBalanceSavedAt || null;
-                        cfBalance = remoteBalance;
-                        cfBalanceSavedAt = remoteSavedAt;
-                        // Update localStorage cache
-                        localStorage.setItem('cfBalance_' + user.uid, remoteBalance);
-                        if (remoteSavedAt) localStorage.setItem('cfBalanceSavedAt_' + user.uid, remoteSavedAt);
+                        if (temSaldo) {
+                            const remoteSavedAt = data.cfBalanceSavedAt || null;
+                            cfBalance = remoteBalance;
+                            cfBalanceSavedAt = remoteSavedAt;
+                            localStorage.setItem('cfBalance_' + user.uid, remoteBalance);
+                            if (remoteSavedAt) localStorage.setItem('cfBalanceSavedAt_' + user.uid, remoteSavedAt);
+                        }
                         
                         if (data.cfNotificationsEnabled !== undefined) {
                             const tog = document.getElementById('cfNotifToggleModal');
@@ -3407,8 +3423,9 @@
                         
                         // Update input field if visible
                         const inp = document.getElementById('cfBalanceInput');
-                        if (inp && document.getElementById('cfBalanceEditRow')?.style.display !== 'none') inp.value = remoteBalance;
+                        if (temSaldo && inp && document.getElementById('cfBalanceEditRow')?.style.display !== 'none') inp.value = remoteBalance;
                         cfUpdateViews();
+                        updateHeaderBalance();
                     }
                 }, err => console.error('Erro userSettings listener:', err));
         }
@@ -3501,11 +3518,11 @@
             }
 
             if (editingContaFixaId) {
-                db.collection('contasFixas').doc(editingContaFixaId).update({ name: plainText(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince })
+                semEsperarRede(db.collection('contasFixas').doc(editingContaFixaId).update({ name: plainText(name), value, category, dueDay, dueYear: data.dueYear, dueMonth: data.dueMonth, autoLaunch: data.autoLaunch, autoSince: data.autoSince }))
                     .then(() => { showNotification('Conta atualizada!', 'success'); closeModal('addContaFixaModal'); })
                     .catch(e => console.error(e));
             } else {
-                db.collection('contasFixas').add(data)
+                semEsperarRede(db.collection('contasFixas').add(data))
                     .then(() => { showNotification('Conta fixa adicionada!', 'success'); closeModal('addContaFixaModal'); })
                     .catch(e => console.error(e));
             }
@@ -3535,8 +3552,8 @@
             
             const totalValue = parseFloat(totalStr);
             const plots = parseInt(plotsStr);
-            if(totalValue <= 0 || plots < 2) {
-                showNotification('O valor deve ser maior que zero e número de parcelas > 1.', 'error');
+            if(!(totalValue > 0) || !(plots >= 2 && plots <= 360)) {
+                showNotification('Informe um valor maior que zero e de 2 a 360 parcelas.', 'error');
                 return;
             }
             
@@ -3553,8 +3570,9 @@
             for(let i = 1; i <= plots; i++){
                 let plotValue = (i === 1) ? firstPlotValue : valuePerPlot;
                 
-                let plotDate = new Date(baseDate.getTime());
-                plotDate.setMonth(plotDate.getMonth() + (i - 1));
+                // Dia 31 em mês curto cai no último dia dele, sem pular o mês.
+                let plotDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + (i - 1), 1, 12);
+                plotDate.setDate(Math.min(baseDate.getDate(), new Date(plotDate.getFullYear(), plotDate.getMonth() + 1, 0).getDate()));
                 
                 let pdY = plotDate.getFullYear();
                 let pdM = String(plotDate.getMonth() + 1).padStart(2, '0');
@@ -3652,7 +3670,7 @@
                 batch.set(docRef, p);
             });
             
-            batch.commit()
+            semEsperarRede(batch.commit())
                 .then(() => {
                     showNotification(parcelas.length + ' parcelas adicionadas!', 'success');
                     closeModal('addContaParceladaModal');
@@ -3664,10 +3682,42 @@
         }
         // --- Fim Lógica Contas Parceladas ---
 
+        // Conta de todo mês é paga mês a mês: paidMonths guarda os meses pagos e "paid" vale só para o mês atual.
+        const cfMensal = cf => !cf.isInstallment && !cf.dueMonth;
+        const cfLancada = (cf, ym) => cf.autoLaunch === 'expense' && transactions.some(t => t.id === `auto_${cf.id}_${ym}` && !t.deleted);
+        function cfPagaNoMes(cf, ym) {
+            if (!cfMensal(cf)) return !!cf.paid;
+            if (ym < '2026-12') return !!cf.paid; // antes disso não se guardava o mês do pagamento
+            if (cfLancada(cf, ym)) return true; // já saiu como despesa: cobrar de novo contaria duas vezes
+            return Array.isArray(cf.paidMonths) ? cf.paidMonths.includes(ym) : !!cf.paid;
+        }
+        window.cfPagaNoMes = cfPagaNoMes;
+        const cfMigradas = new Set();
+        function cfAtualizarPagas() {
+            const ym = getTodayInBrasiliaISO().slice(0, 7);
+            contasFixas.forEach(cf => {
+                if (!cfMensal(cf)) return;
+                // Marcadas antes desta mudança: valem para o mês atual e voltam a pendente no próximo.
+                if (cf.paid && !Array.isArray(cf.paidMonths) && !cfMigradas.has(cf.id)) {
+                    cfMigradas.add(cf.id);
+                    cf.paidMonths = [ym];
+                    db.collection('contasFixas').doc(cf.id).update({ paidMonths: [ym] }).catch(e => console.warn('Conta fixa:', e && e.code));
+                }
+                cf.paid = cfPagaNoMes(cf, ym);
+            });
+        }
+
         function cfTogglePaid(id) {
             const cf = contasFixas.find(c => c.id === id);
             if (!cf) return;
-            db.collection('contasFixas').doc(id).update({ paid: !cf.paid })
+            const ym = getTodayInBrasiliaISO().slice(0, 7);
+            if (cfMensal(cf) && cfLancada(cf, ym)) { showNotification('Esta conta já foi lançada como despesa neste mês.', 'info'); return; }
+            const mudanca = { paid: !cf.paid };
+            if (cfMensal(cf)) {
+                const outros = (cf.paidMonths || []).filter(m => m !== ym);
+                mudanca.paidMonths = (cf.paid ? outros : [...outros, ym]).slice(-36);
+            }
+            db.collection('contasFixas').doc(id).update(mudanca)
                 .catch(e => console.error(e));
         }
 
@@ -3685,6 +3735,8 @@
                     date: getTodayInBrasiliaISO(),
                     deletedAt: new Date().toISOString(),
                     isCF: true,
+                    uid: currentUser && currentUser.uid,
+                    cf: { ...cf },
                     cfId: id
                 };
                 // Add to localStorage trash
@@ -3702,6 +3754,7 @@
         }
 
         function cfUpdateViews() {
+            cfAtualizarPagas();
             const allActiveBills = contasFixas.filter(c => !c.deleted);
             const activeBills = allActiveBills.filter(c => !c.isInstallment && !c.dueMonth);
             const activeInstallments = allActiveBills.filter(c => c.isInstallment || c.dueMonth);
@@ -3719,7 +3772,7 @@
             });
 
             // For calculations
-            const calcBills = [...activeBills, ...applicableInstallments];
+            const calcBills = [...activeBills, ...applicableInstallments].filter(c => c.autoLaunch !== 'income'); // salário não é conta a pagar
             
             const totalBills = calcBills.reduce((s, c) => s + (c.value || 0), 0);
             const paidTotal = calcBills.filter(c => c.paid).reduce((s, c) => s + (c.value || 0), 0);
@@ -3729,14 +3782,7 @@
             // --- Net of transactions created AFTER the balance was saved ---
             let netTransactions = 0;
             if (cfBalanceSavedAt) {
-                const cutoff = cfBalanceSavedAt; // ISO string for comparison
-                const txAfterSave = getActiveTransactions().filter(tx => {
-                    const txTime = tx.createdAt || (tx.date ? tx.date + 'T00:00:00.000Z' : null);
-                    return txTime && txTime >= cutoff;
-                });
-                const totalIncome = txAfterSave.filter(tx => tx.type === 'income').reduce((s, tx) => s + (tx.value || 0), 0);
-                const totalExpense = txAfterSave.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (tx.value || 0), 0);
-                netTransactions = totalIncome - totalExpense;
+                netTransactions = movimentoDesdeSaldo(cfBalanceSavedAt);
             }
 
             // effectiveBalance = base balance + net of transactions added after the snapshot
@@ -3824,7 +3870,7 @@
             cfRenderBills(activeBills, activeInstallments);
             
             // Scheduling
-            if (document.getElementById('cfNotifToggle')?.checked) {
+            if (document.getElementById('cfNotifToggleModal')?.checked) {
                 scheduleBillsNotifications();
             }
         }
@@ -3945,7 +3991,7 @@
                     </svg>
                 </button>
                 <div class="cf-bill-info">
-                    <div class="cf-bill-name">${cf.category || '📦'} ${escapeHtml(cf.name)}</div>
+                    <div class="cf-bill-name">${escapeHtml(cf.category || '📦')} ${escapeHtml(cf.name)}</div>
                     <div class="cf-bill-meta">${dateLabel}${installmentLabel} &bullet; ${cf.paid ? '✅ Paga' : '⏳ Pendente'}</div>
                 </div>
                 <div class="cf-bill-amount">${formatCurrency(cf.value)}</div>
@@ -4075,7 +4121,7 @@
             const [h, m] = (document.getElementById('cfNotifTimeModal')?.value || '09:00').split(':').map(Number);
             const lista = [];
             contasFixas.forEach(cf => {
-                if (cf.deleted) return;
+                if (cf.deleted || cf.autoLaunch === 'income') return;
                 const dia = Number(cf.dueDay) || 10;
                 const noMes = (ano, mes) => new Date(ano, mes, Math.min(dia, new Date(ano, mes + 1, 0).getDate()), h, m, 0);
                 const unica = !!(cf.dueYear && cf.dueMonth);
@@ -5608,7 +5654,10 @@
 
         function parseWithLocalAI(input) {
             const raw = input.trim();
-            const text = raw.toLowerCase();
+            // "1.500" e "2 mil e 300" viram número inteiro antes da leitura; senão "1.500 reais" era lido como 500.
+            const text = raw.toLowerCase()
+                .replace(/\b\d{1,3}(?:\.\d{3})+(?!\d)/g, n => n.replace(/\./g, ''))
+                .replace(/\b(\d{1,3}(?:,\d+)?)\s+mil\b(?:\s+e\s+(\d{1,3})\b(?!\s*centavos))?/g, (_, n, resto) => String(Math.round(parseFloat(n.replace(',', '.')) * 1000) + (Number(resto) || 0)));
 
             // 1. Date Detection
             let date = typeof getTodayInBrasiliaISO === 'function' ? getTodayInBrasiliaISO() : new Date().toISOString().split('T')[0];
@@ -5629,6 +5678,13 @@
                         if (mIdx !== -1) month = mIdx;
                     }
                     if (day >= 1 && day <= 31) {
+                        // "gastei dia 28" dito no começo do mês é do mês passado
+                        const passado = /\b(gastei|paguei|comprei|recebi|ganhei|vendi|abasteci|almocei|jantei|custou)\b/.test(text);
+                        if (passado && Date.UTC(year, month, day) > Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) {
+                            if (dateMatch[2]) year -= 1;
+                            else if (month === 0) { month = 11; year -= 1; }
+                            else month -= 1;
+                        }
                         const parsedD = new Date(Date.UTC(year, month, day));
                         if (parsedD.getUTCMonth() === month) date = parsedD.toISOString().slice(0, 10);
                     }
@@ -5917,7 +5973,7 @@
                     }
                 }
 
-                await db.collection('transactions').add(payload);
+                await semEsperarRede(db.collection('transactions').add(payload));
 
                 showNotification('Transação adicionada com sucesso!', 'success');
                 closeVoiceModal();

@@ -57,9 +57,11 @@ const STATIC_PRECACHE = [
 self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => {
-            return cache.addAll(STATIC_PRECACHE).catch(err => {
+            // Login e banco vêm do Google: sem estas cópias o app não abre sem internet.
+            const firebase = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${n}-compat.js`);
+            return Promise.all([STATIC_PRECACHE, firebase].map(lista => cache.addAll(lista).catch(err => {
                 console.warn('Pre-cache parcial realizado:', err);
-            });
+            })));
         }).then(() => self.skipWaiting())
     );
 });

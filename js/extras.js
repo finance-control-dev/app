@@ -368,7 +368,7 @@ REGRAS
             batch.set(db.collection('transactions').doc(), doc);
         }
         try {
-            await batch.commit();
+            await semEsperarRede(batch.commit());
             clearTransactionForm();
             if ($('vaWalletCheck')) $('vaWalletCheck').checked = false;
             toast(card ? (n > 1 ? `Compra em ${n}x lançada no cartão ${plainText(card.name)}` : `Compra lançada no cartão ${plainText(card.name)}`) : 'Lançado na carteira compartilhada');
@@ -644,6 +644,12 @@ REGRAS
             await delQuery(db.collection('goals').where('userId', '==', uid), 'metas');
             await delQuery(db.collection('contasFixas').where('userId', '==', uid), 'contas fixas');
             await delQuery(db.collection('users').doc(uid).collection('data'), 'backups');
+            // Cada backup guarda o conteúdo em pedaços próprios, que não somem junto com ele
+            const copias = await db.collection('users').doc(uid).collection('backups').get();
+            for (const c of copias.docs) {
+                await delQuery(c.ref.collection('parts'), 'backups');
+                await c.ref.delete();
+            }
             if (SHARED_WALLETS_ENABLED) {
                 for (const w of wallets) {
                     try {

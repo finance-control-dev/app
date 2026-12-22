@@ -49,6 +49,10 @@
     #vaDriveBar button { min-height: 44px; min-width: 44px; }
     body[data-tab]:not([data-tab="dashboard"]):not([data-tab="backup"]) #vaDriveBar { display: none !important; }
 
+    /* Telas com botão próprio de adicionar: os flutuantes cobriam editar e excluir */
+    body[data-tab="contas-fixas"] .fab-speed-dial-container, body[data-tab="goals"] .fab-speed-dial-container,
+    body[data-tab="contas-fixas"] .floating-calc-btn, body[data-tab="goals"] .floating-calc-btn { display: none !important; }
+
     /* Teclado aberto: some o que fica preso embaixo */
     body.va-teclado .apple-tab-bar, body.va-teclado .fab-speed-dial-container, body.va-teclado .floating-calc-btn,
     body.va-teclado #vaDriveBar { display: none !important; }
@@ -64,3 +68,8 @@
 body.dark .va-escolha-caixa { background: #151C2C; color: #F8FAFC; }
 body.dark .va-escolha-caixa button:not(.va-escolha-cancelar) { background: rgba(255, 255, 255, 0.07); }
 body.dark .va-escolha-caixa button svg { color: #A5B4FC; }
+
+@media (max-width: 380px) {
+    .modal .form-group { min-width: 0; }
+    .modal .form-input, .modal .form-select { min-width: 0; padding-left: 12px; padding-right: 10px; }
+}
