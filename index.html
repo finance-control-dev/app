@@ -24,9 +24,9 @@
     <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20261222_3">
-    <link rel="stylesheet" href="./css/features.css?v=20261222_3">
-    <link rel="stylesheet" href="./css/desktop.css?v=20261222_3">
+    <link rel="stylesheet" href="./css/styles.css?v=20261224_1">
+    <link rel="stylesheet" href="./css/features.css?v=20261224_1">
+    <link rel="stylesheet" href="./css/desktop.css?v=20261224_1">
     <style id="dashboard-dx-critical-css">
 /* ==========================================================================
    DASHBOARD v3 (#dashboard .dx) — 100% mobile-first e responsivo
@@ -965,7 +965,7 @@ body.light .apple-tab-item.active {
     }
 }
     </style>
-    <link rel="stylesheet" href="./css/mobile.css?v=20261222_3">
+    <link rel="stylesheet" href="./css/mobile.css?v=20261224_1">
 </head>
 
 <body class="dark">
@@ -1004,8 +1004,16 @@ body.light .apple-tab-item.active {
                 </svg>
                 <span>Entrar com Google</span>
             </button>
+            <div class="login-ou"><span>ou</span></div>
+            <button class="guest-login-btn" id="guestLoginBtn" onclick="loginSemConta()">Entrar sem login</button>
+            <p class="login-aviso"><strong>Sem login não há backup na nuvem.</strong> Seus dados ficam só neste aparelho: se apagar o app, limpar os dados do navegador ou trocar de celular, eles se perdem. Você pode entrar com Google depois para guardá-los.</p>
             <div class="login-loader" id="loginLoader" style="display:none;"></div>
         </div>
+    </div>
+
+    <div class="guest-banner" id="guestBanner" style="display:none;" role="status">
+        <span>⚠️ Sem login: seus dados <b>não têm backup na nuvem</b>.</span>
+        <button type="button" onclick="salvarNaNuvem()">Entrar com Google e salvar</button>
     </div>
 
     <!-- Header -->
@@ -3264,10 +3272,10 @@ body.light .apple-tab-item.active {
         </button>
     </nav>
 
-    <script defer src="./js/app.js?v=20261222_3"></script>
-    <script defer src="./js/features.js?v=20261222_3"></script>
-    <script defer src="./js/extras.js?v=20261222_3"></script>
-    <script defer src="./js/native.js?v=20261222_3"></script>
+    <script defer src="./js/app.js?v=20261224_1"></script>
+    <script defer src="./js/features.js?v=20261224_1"></script>
+    <script defer src="./js/extras.js?v=20261224_1"></script>
+    <script defer src="./js/native.js?v=20261224_1"></script>
     <script id="dashboard-dx-runtime">
     (function() {
         window.dashFilterMode = window.dashFilterMode || 'month';

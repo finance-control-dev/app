@@ -7255,3 +7255,13 @@ body[data-tab="trash"] .fab-speed-dial-container {
     pointer-events: none !important;
     transform: scale(0.8) !important;
 }
+
+/* Entrar sem login */
+.login-ou{display:flex;align-items:center;gap:12px;margin:1.1rem 0;color:var(--dark-text-2);font-size:.85rem}
+.login-ou::before,.login-ou::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.15)}
+.guest-login-btn{width:100%;padding:.95rem;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font-size:1rem;font-weight:700;cursor:pointer;transition:background .2s}
+.guest-login-btn:hover{background:rgba(255,255,255,.08)}
+.guest-login-btn:disabled{opacity:.6}
+.login-aviso{margin-top:1rem;font-size:.82rem;line-height:1.5;color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);border-radius:12px;padding:.7rem .85rem;text-align:left}
+.guest-banner{position:sticky;top:0;z-index:999;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#78350f;color:#fef3c7;font-size:.85rem;text-align:center}
+.guest-banner button{border:0;border-radius:999px;padding:6px 14px;background:#fbbf24;color:#1f2937;font-weight:700;cursor:pointer;font-size:.82rem}

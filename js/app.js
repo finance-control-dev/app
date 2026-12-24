@@ -148,10 +148,11 @@
                 const un = document.getElementById('userName');
                 const ue = document.getElementById('userEmail');
 
+                mostrarAvisoSemLogin(user);
                 if (up && ua && un && ue) {
                     ua.src = user.photoURL || 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
-                    un.textContent = user.displayName || 'Usuário';
-                    ue.textContent = user.email || '';
+                    un.textContent = user.isAnonymous ? 'Sem login' : (user.displayName || 'Usuário');
+                    ue.textContent = user.isAnonymous ? 'Sem backup na nuvem' : (user.email || '');
                     up.style.display = 'flex';
                 }
 
@@ -162,6 +163,7 @@
                 processPendingSharedReceipt();
             } else {
                 currentUser = null;
+                mostrarAvisoSemLogin(null);
                 updateHeaderGreeting();
                 // LIMPA DADOS E PARA LISTENERS
                 if (unsubscribeTransactions) unsubscribeTransactions();
@@ -244,7 +246,64 @@
             });
         }
 
+        // ==================== ENTRAR SEM LOGIN (conta anônima, sem backup) ====================
+        function loginSemConta() {
+            const ok = confirm('Entrar sem login?\n\n• Seus dados ficam só neste aparelho.\n• NÃO há backup na nuvem.\n• Se apagar o app, limpar os dados do navegador ou trocar de celular, você perde tudo.\n\nVocê pode entrar com Google depois, pelo aviso no topo, para guardar seus dados.');
+            if (!ok) return;
+            const btn = document.getElementById('guestLoginBtn');
+            const loader = document.getElementById('loginLoader');
+            if (btn) btn.disabled = true;
+            if (loader) loader.style.display = 'block';
+            auth.signInAnonymously().catch((e) => {
+                console.error('Entrar sem login:', e);
+                showNotification('Não foi possível entrar sem login: ' + (e.message || e), 'error');
+            }).finally(() => { if (btn) btn.disabled = false; if (loader) loader.style.display = 'none'; });
+        }
+
+        function mostrarAvisoSemLogin(user) {
+            const b = document.getElementById('guestBanner');
+            if (b) b.style.display = user && user.isAnonymous ? 'flex' : 'none';
+            document.body.classList.toggle('sem-login', !!(user && user.isAnonymous));
+        }
+
+        // Liga a conta anônima ao Google: os dados deste aparelho passam a ter backup na nuvem.
+        async function salvarNaNuvem() {
+            const u = auth.currentUser;
+            if (!u || !u.isAnonymous) return;
+            try {
+                const nativeAuth = window.vaNativeAuth && window.vaNativeAuth();
+                if (nativeAuth) {
+                    const r = await nativeAuth.signInWithGoogle({ skipNativeAuth: true });
+                    const idToken = r && r.credential && r.credential.idToken;
+                    if (!idToken) throw new Error('o Google não devolveu a credencial');
+                    await u.linkWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken, r.credential.accessToken));
+                } else {
+                    await u.linkWithPopup(googleProvider);
+                }
+                showNotification('Pronto! Seus dados agora têm backup na nuvem.', 'success');
+                setTimeout(() => location.reload(), 900);
+            } catch (e) {
+                const msg = String((e && e.message) || e);
+                if (/cancel|popup-closed/i.test(msg) || (e && e.code === 'auth/popup-closed-by-user')) return;
+                if (e && (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use')) {
+                    const trocar = confirm('Essa conta Google já tem dados no Vou anotar.\n\nSe entrar nela, os lançamentos feitos sem login NÃO serão levados junto (exporte antes em Backup → Exportar JSON, se quiser importar depois).\n\nEntrar na conta Google mesmo assim?');
+                    if (trocar && e.credential) { await auth.signInWithCredential(e.credential); location.reload(); }
+                    return;
+                }
+                console.error('Salvar na nuvem:', e);
+                showNotification('Não foi possível entrar com Google: ' + msg, 'error');
+            }
+        }
+        window.loginSemConta = loginSemConta;
+        window.salvarNaNuvem = salvarNaNuvem;
+
         function logout() {
+            if (auth.currentUser && auth.currentUser.isAnonymous) {
+                if (!confirm('Você está sem login.\n\nAo sair, TODOS os dados deste aparelho serão perdidos e não dá para recuperar (não há backup na nuvem).\n\nPara guardar, cancele e toque em "Entrar com Google e salvar".\n\nSair e perder os dados?')) return;
+                { const n = window.vaNativeAuth && window.vaNativeAuth(); if (n) n.signOut().catch(() => {}); }
+                auth.signOut().then(() => { cleanupFirestoreListeners(); transactions = []; goals = []; contasFixas = []; updateAllViews(); mostrarAvisoSemLogin(null); showNotification('Você saiu', 'info'); });
+                return;
+            }
             if (confirm("Deseja realmente sair?")) {
                 { const n = window.vaNativeAuth && window.vaNativeAuth(); if (n) n.signOut().catch(() => {}); }
                 auth.signOut().then(() => {
